@@ -29,8 +29,8 @@ public class MusicScreen extends Screen {
     private static final int BAR = 0xFF181818;
     private static final int HOVER = 0xFF2A2A2A;
     private static final int WHITE = 0xFFFFFFFF;
-    private static final int GRAY = 0xFFB3B3B3;
-    private static final int DIM = 0xFF6A6A6A;
+    private static final int GRAY = 0xFFE2E2E2;
+    private static final int DIM = 0xFFA8A8A8;
     private static final int RED = 0xFFFF5555;
 
     private static final int SIDE_W = 130;
@@ -334,8 +334,8 @@ public class MusicScreen extends Screen {
         if (listening) pollKey();
 
         drawBackground(g);
-        g.fill(mainX, y0, x0 + pw, by, Config.INSTANCE.bg >= 0 ? 0x80000000 : 0x4D000000);
-        g.fill(x0, y0, x0 + SIDE_W, by, Config.INSTANCE.bg >= 0 ? 0xB0000000 : 0x8C000000);
+        g.fill(mainX, y0, x0 + pw, by, Config.INSTANCE.bg >= 0 ? 0xB8000000 : 0x66000000);
+        g.fill(x0, y0, x0 + SIDE_W, by, Config.INSTANCE.bg >= 0 ? 0xD0000000 : 0xA6000000);
         g.fill(x0, y0, x0 + pw, y0 + 2, green());
 
         drawSidebar(g, mx, my);
@@ -529,6 +529,7 @@ public class MusicScreen extends Screen {
             boolean hov = inside(mx, my, rx, ry, rw, ROW_H - 2);
             if (hov) g.fill(rx, ry, rx + rw, ry + ROW_H - 2, HOVER);
             else if (playing) g.fill(rx, ry, rx + rw, ry + ROW_H - 2, BAR);
+            else g.fill(rx, ry, rx + rw, ry + ROW_H - 2, 0x70000000);
 
             int ty = ry + (ROW_H - 2 - 8) / 2;
             String num = playing ? ">" : String.valueOf(idx + 1);
