@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "meuplayer",
+  "version": "${version}",
+  "name": "Meu Player",
+  "description": "Player de musicas OGG dentro do Minecraft, estilo Spotify.",
+  "authors": ["Eu"],
+  "license": "All-Rights-Reserved",
+  "icon": "assets/meuplayer/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.meuplayer.MeuPlayerClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "1.21.4",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

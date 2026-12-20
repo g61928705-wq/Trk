@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mc: ['1.20.1', '1.21.1', '1.21.11']
+        mc: ['1.20.1', '1.21.1', '1.21.4', '1.21.11']
     steps:
       - uses: actions/checkout@v4
       - name: Aplicar a versao do Minecraft
@@ -53,4 +53,4 @@ jobs:
         run: |
           ls -l jars
           gh release delete jar --yes --cleanup-tag || true
-          gh release create jar jars/*.jar --title "Meu Player (jars prontos)" --notes "Escolha o jar da sua versao do Minecraft (1.20.1, 1.21.1 ou 1.21.11) e coloque na pasta mods, junto com o Fabric API."
+          gh release create jar jars/*.jar --title "Meu Player (jars prontos)" --notes "Escolha o jar da sua versao do Minecraft (1.20.1, 1.21.1, 1.21.4 ou 1.21.11) e coloque na pasta mods, junto com o Fabric API."
