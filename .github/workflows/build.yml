@@ -10,8 +10,15 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mc: ['1.20.1', '1.21.1', '1.21.11']
     steps:
       - uses: actions/checkout@v4
+      - name: Aplicar a versao do Minecraft
+        run: |
+          if [ -d "versoes/${{ matrix.mc }}" ]; then cp -r versoes/${{ matrix.mc }}/. .; fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -21,14 +28,29 @@ jobs:
           gradle-version: current
       - name: Compilar
         run: gradle build --no-daemon
-      - name: Guardar o mod pronto
+      - name: Guardar o jar
         uses: actions/upload-artifact@v4
         with:
-          name: meuplayer-mod
-          path: build/libs/meuplayer-1.0.0.jar
-      - name: Publicar o jar na aba Releases
+          name: jar-${{ matrix.mc }}
+          path: |
+            build/libs/*.jar
+            !build/libs/*-sources.jar
+
+  release:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result != 'cancelled' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: jar-*
+          merge-multiple: true
+          path: jars
+      - name: Publicar os jars na aba Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
+          ls -l jars
           gh release delete jar --yes --cleanup-tag || true
-          gh release create jar build/libs/meuplayer-1.0.0.jar --title "Meu Player (jar pronto)" --notes "Baixe o meuplayer-1.0.0.jar abaixo e coloque na pasta mods."
+          gh release create jar jars/*.jar --title "Meu Player (jars prontos)" --notes "Escolha o jar da sua versao do Minecraft (1.20.1, 1.21.1 ou 1.21.11) e coloque na pasta mods, junto com o Fabric API."
