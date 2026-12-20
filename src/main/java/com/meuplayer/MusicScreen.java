@@ -82,7 +82,7 @@ public class MusicScreen extends Screen {
     }
 
     public MusicScreen() {
-        super(Component.literal("Meu Player"));
+        super(Component.literal("Spotify do Trk"));
     }
 
     // ---------------------------------------------------------------- layout / widgets
@@ -333,10 +333,12 @@ public class MusicScreen extends Screen {
         super.render(g, mx, my, delta); // desenha o fundo; os botoes ficam cobertos abaixo
         if (listening) pollKey();
 
+        g.fill(x0 - 4, y0 - 4, x0 + pw + 4, y0 + ph + 4, 0x30000000);
+        g.fill(x0 - 2, y0 - 2, x0 + pw + 2, y0 + ph + 2, 0x55000000);
         drawBackground(g);
         g.fill(mainX, y0, x0 + pw, by, Config.INSTANCE.bg >= 0 ? 0xB8000000 : 0x66000000);
         g.fill(x0, y0, x0 + SIDE_W, by, Config.INSTANCE.bg >= 0 ? 0xD0000000 : 0xA6000000);
-        g.fill(x0, y0, x0 + pw, y0 + 2, green());
+        g.fill(x0, y0, x0 + pw, y0 + 3, green());
 
         drawSidebar(g, mx, my);
         if (settings) {
@@ -346,6 +348,10 @@ public class MusicScreen extends Screen {
             drawRows(g, mx, my);
         }
         drawBottom(g, mx, my);
+        int bc = (green() & 0x00FFFFFF) | 0x88000000;
+        g.fill(x0, y0 + 3, x0 + 1, y0 + ph, bc);
+        g.fill(x0 + pw - 1, y0 + 3, x0 + pw, y0 + ph, bc);
+        g.fill(x0, y0 + ph - 1, x0 + pw, y0 + ph, bc);
     }
 
     // ---------------------------------------------------------------- imagem de fundo
@@ -397,7 +403,7 @@ public class MusicScreen extends Screen {
     }
 
     private void drawSidebar(GuiGraphics g, int mx, int my) {
-        g.drawString(font, Component.literal("Meu Player").withStyle(ChatFormatting.BOLD), x0 + 10, y0 + 12, green());
+        g.drawString(font, Component.literal("Spotify do Trk").withStyle(ChatFormatting.BOLD), x0 + 10, y0 + 12, green());
 
         int entries = 1 + names.size();
         int maxSide = Math.max(1, (by - 70 - (y0 + 34)) / SIDE_ROW);
@@ -530,6 +536,8 @@ public class MusicScreen extends Screen {
             if (hov) g.fill(rx, ry, rx + rw, ry + ROW_H - 2, HOVER);
             else if (playing) g.fill(rx, ry, rx + rw, ry + ROW_H - 2, BAR);
             else g.fill(rx, ry, rx + rw, ry + ROW_H - 2, 0x70000000);
+            g.fill(rx, ry + ROW_H - 2, rx + rw, ry + ROW_H - 1, 0x22FFFFFF);
+            if (playing) g.fill(rx, ry, rx + 3, ry + ROW_H - 2, green());
 
             int ty = ry + (ROW_H - 2 - 8) / 2;
             String num = playing ? ">" : String.valueOf(idx + 1);
@@ -565,6 +573,14 @@ public class MusicScreen extends Screen {
             title = title.substring(0, title.length() - 4);
         } else title = "Nada tocando";
         g.drawString(font, "Tocando agora", x0 + 10, by + 10, DIM);
+        if (now != null && p.isActive() && !p.isPaused()) {
+            long tm = System.currentTimeMillis();
+            int ex = x0 + 10 + font.width("Tocando agora") + 6;
+            for (int b = 0; b < 3; b++) {
+                int bh = 2 + (int) (Math.abs(Math.sin(tm / 170.0 + b * 1.9)) * 6);
+                g.fill(ex + b * 3, by + 18 - bh, ex + b * 3 + 2, by + 18, green());
+            }
+        }
         g.drawString(font, font.plainSubstrByWidth(title, 118), x0 + 10, by + 22, WHITE);
         if (!p.getError().isEmpty()) {
             g.drawString(font, font.plainSubstrByWidth(p.getError(), 118), x0 + 10, by + 36, RED);
@@ -599,8 +615,8 @@ public class MusicScreen extends Screen {
         float ratio = len > 0f ? Math.min(1f, pos / len) : 0f;
         int filled = (int) (seekW * ratio);
         boolean hovSeek = inside(mx, my, seekX, by + 34, seekW, 10);
-        g.fill(seekX, by + 37, seekX + filled, by + 41, hovSeek ? greenHi() : WHITE);
-        if (hovSeek) g.fill(seekX + filled - 2, by + 35, seekX + filled + 2, by + 43, WHITE);
+        g.fill(seekX, by + 37, seekX + filled, by + 41, hovSeek ? greenHi() : green());
+        g.fill(seekX + filled - 2, by + 35, seekX + filled + 2, by + 43, WHITE);
 
         // volume
         String vol = "Volume " + Math.round(p.getVolume() * 100) + "%";
@@ -609,8 +625,8 @@ public class MusicScreen extends Screen {
         g.fill(volX, by + 31, volX + volW, by + 35, 0xFF4D4D4D);
         int vf = (int) (volW * p.getVolume());
         boolean hovVol = inside(mx, my, volX, by + 28, volW, 10);
-        g.fill(volX, by + 31, volX + vf, by + 35, hovVol ? greenHi() : WHITE);
-        if (hovVol) g.fill(volX + vf - 2, by + 29, volX + vf + 2, by + 37, WHITE);
+        g.fill(volX, by + 31, volX + vf, by + 35, hovVol ? greenHi() : green());
+        g.fill(volX + vf - 2, by + 29, volX + vf + 2, by + 37, WHITE);
     }
 
     private void button(GuiGraphics g, int mx, int my, int x, int y, int w, int h,
