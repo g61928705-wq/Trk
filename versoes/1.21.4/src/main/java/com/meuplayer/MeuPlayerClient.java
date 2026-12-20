@@ -9,14 +9,16 @@ import net.minecraft.client.KeyMapping;
 import org.lwjgl.glfw.GLFW;
 
 public class MeuPlayerClient implements ClientModInitializer {
+    public static KeyMapping OPEN_KEY;
 
     @Override
     public void onInitializeClient() {
+        Config.INSTANCE.load();
         MusicPlayer.INSTANCE.setFolder(FabricLoader.getInstance().getGameDir().resolve("musicas"));
         MusicPlayer.INSTANCE.refresh();
         Playlists.INSTANCE.load(MusicPlayer.INSTANCE.getFolder());
 
-        KeyMapping openKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        KeyMapping openKey = OPEN_KEY = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "key.meuplayer.open",
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_M,
