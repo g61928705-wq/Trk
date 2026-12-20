@@ -154,7 +154,7 @@ public class MusicPlayer {
 
     public void seek(float seconds) {
         if (source != 0 && lengthSec > 0f) {
-            AL10.alSourcef(source, AL10.AL_SEC_OFFSET, Math.max(0f, Math.min(seconds, lengthSec - 0.1f)));
+            AL10.alSourcef(source, org.lwjgl.openal.AL11.AL_SEC_OFFSET, Math.max(0f, Math.min(seconds, lengthSec - 0.1f)));
         }
     }
 
@@ -208,7 +208,7 @@ public class MusicPlayer {
     }
 
     public float getPositionSeconds() {
-        return source == 0 ? 0f : AL10.alGetSourcef(source, AL10.AL_SEC_OFFSET);
+        return source == 0 ? 0f : AL10.alGetSourcef(source, org.lwjgl.openal.AL11.AL_SEC_OFFSET);
     }
 
     /** Chamado todo tick: passa pra proxima musica quando a atual termina. */
