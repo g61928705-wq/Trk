@@ -6,6 +6,7 @@
   "description": "Player de musicas OGG dentro do Minecraft, estilo Spotify.",
   "authors": ["Eu"],
   "license": "All-Rights-Reserved",
+  "icon": "assets/meuplayer/icon.png",
   "environment": "client",
   "entrypoints": {
     "client": ["com.meuplayer.MeuPlayerClient"]
