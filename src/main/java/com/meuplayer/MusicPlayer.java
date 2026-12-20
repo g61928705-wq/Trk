@@ -55,24 +55,31 @@ public class MusicPlayer {
         return folder;
     }
 
+    private List<Path> bundledCache = null; // o conteudo do .jar nao muda: lista so uma vez
+
     public void refresh() {
         tracks.clear();
         // 1) musicas que vem DENTRO do mod (.jar)
         java.util.Set<String> seen = new java.util.HashSet<>();
-        try {
-            java.util.Optional<Path> bundled = net.fabricmc.loader.api.FabricLoader.getInstance()
-                    .getModContainer("meuplayer")
-                    .flatMap(c -> c.findPath("assets/meuplayer/musicas"));
-            if (bundled.isPresent()) {
-                try (Stream<Path> s = Files.list(bundled.get())) {
-                    s.filter(p -> p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".ogg"))
-                            .forEach(p -> {
-                                if (seen.add(p.getFileName().toString())) tracks.add(p);
-                            });
+        if (bundledCache == null) {
+            List<Path> found = new ArrayList<>();
+            try {
+                java.util.Optional<Path> bundled = net.fabricmc.loader.api.FabricLoader.getInstance()
+                        .getModContainer("meuplayer")
+                        .flatMap(c -> c.findPath("assets/meuplayer/musicas"));
+                if (bundled.isPresent()) {
+                    try (Stream<Path> s = Files.list(bundled.get())) {
+                        s.filter(p -> p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".ogg"))
+                                .forEach(found::add);
+                    }
                 }
+                bundledCache = found;
+            } catch (Exception e) {
+                error = String.valueOf(e.getMessage());
             }
-        } catch (Exception e) {
-            error = String.valueOf(e.getMessage());
+        }
+        if (bundledCache != null) {
+            for (Path p : bundledCache) if (seen.add(p.getFileName().toString())) tracks.add(p);
         }
         // 2) musicas soltas na pasta .minecraft/musicas
         if (folder != null) {

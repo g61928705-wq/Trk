@@ -13,7 +13,9 @@ public class MeuPlayerClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        Accounts.INSTANCE.load();
         Config.INSTANCE.load();
+        Config.INSTANCE.applyAccount(Accounts.INSTANCE.currentAcc());
         MusicPlayer.INSTANCE.setFolder(FabricLoader.getInstance().getGameDir().resolve("musicas"));
         MusicPlayer.INSTANCE.refresh();
         Playlists.INSTANCE.load(MusicPlayer.INSTANCE.getFolder());

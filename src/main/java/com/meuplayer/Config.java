@@ -22,10 +22,10 @@ public class Config {
     public static final String[] ACCENT_NAMES = {
             "Verde", "Azul", "Roxo", "Vermelho", "Laranja", "Rosa", "Amarelo", "Ciano", "Branco"
     };
-    public static final int BG_COUNT = 8;
+    public static final int BG_COUNT = 13;
 
     public int accent = 0;
-    public int bg = 0; // -1 = fundo padrao desenhado; 0..7 = imagens
+    public int bg = 0; // -1 = fundo padrao desenhado; 0..12 = imagens
 
     private Path file;
 
@@ -45,12 +45,20 @@ public class Config {
         if (bg < -1 || bg >= BG_COUNT) bg = 0;
     }
 
+    /** Preferencias da conta logada (se tiver) valem mais que as gerais. */
+    public void applyAccount(Accounts.Acc a) {
+        if (a == null) return;
+        accent = Math.max(0, Math.min(a.accent, ACCENTS.length - 1));
+        bg = Math.max(-1, Math.min(a.bg, BG_COUNT - 1));
+    }
+
     public void save() {
         if (file == null) return;
         try (Writer w = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
             GSON.toJson(this, w);
         } catch (Exception ignored) {
         }
+        Accounts.INSTANCE.savePrefs(accent, bg);
     }
 
     public int accentColor() {

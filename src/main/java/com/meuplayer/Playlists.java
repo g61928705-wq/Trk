@@ -22,10 +22,28 @@ public class Playlists {
 
     private final Map<String, List<String>> map = new LinkedHashMap<>();
     private Path file;
+    private Path folder;
 
     public void load(Path folder) {
-        file = folder.resolve("playlists.json");
+        this.folder = folder;
+        switchUser(Accounts.INSTANCE.currentName());
+    }
+
+    /** Cada conta tem o proprio arquivo de playlists; sem conta (convidado) usa o playlists.json. */
+    public void switchUser(String user) {
+        if (folder == null) return;
+        String fn = user == null ? "playlists.json"
+                : "playlists_" + user.toLowerCase(java.util.Locale.ROOT) + ".json";
+        file = folder.resolve(fn);
         map.clear();
+        // primeira conta criada herda as playlists que o jogador ja tinha
+        Path legacy = folder.resolve("playlists.json");
+        if (user != null && !Files.exists(file) && Accounts.INSTANCE.count() <= 1 && Files.exists(legacy)) {
+            try {
+                Files.copy(legacy, file);
+            } catch (Exception ignored) {
+            }
+        }
         if (!Files.exists(file)) {
             // primeira vez: copia as playlists que vem dentro do mod
             try (java.io.InputStream in = Playlists.class.getResourceAsStream("/assets/meuplayer/playlists.json")) {
