@@ -1,0 +1,326 @@
+package com.meuplayer;
+
+import net.minecraft.client.Minecraft;
+import org.lwjgl.openal.AL10;
+import org.lwjgl.stb.STBVorbis;
+import org.lwjgl.stb.STBVorbisInfo;
+import org.lwjgl.system.MemoryStack;
+import org.lwjgl.system.MemoryUtil;
+
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.IntBuffer;
+import java.nio.ShortBuffer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Random;
+import java.util.stream.Stream;
+
+/** Toca arquivos .ogg usando o OpenAL que o proprio Minecraft ja iniciou. */
+public class MusicPlayer {
+    public static final MusicPlayer INSTANCE = new MusicPlayer();
+
+    private final List<Path> tracks = new ArrayList<>();
+    private final Random random = new Random();
+    private Path folder;
+    private List<Path> queue = new ArrayList<>();
+    private int qIndex = -1;
+    private Path currentPath = null;
+    private int source = 0;
+    private int buffer = 0;
+    private boolean paused = false;
+    private boolean loading = false;
+    private boolean shuffle = false;
+    private boolean repeat = false;
+    private float volume = 0.7f;
+    private float lengthSec = 0f;
+    private int loadToken = 0;
+    private String error = "";
+
+    // ---------- pasta / lista ----------
+
+    public void setFolder(Path f) {
+        folder = f;
+        try {
+            Files.createDirectories(f);
+        } catch (IOException ignored) {
+        }
+    }
+
+    public Path getFolder() {
+        return folder;
+    }
+
+    public void refresh() {
+        tracks.clear();
+        // 1) musicas que vem DENTRO do mod (.jar)
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        try {
+            java.util.Optional<Path> bundled = net.fabricmc.loader.api.FabricLoader.getInstance()
+                    .getModContainer("meuplayer")
+                    .flatMap(c -> c.findPath("assets/meuplayer/musicas"));
+            if (bundled.isPresent()) {
+                try (Stream<Path> s = Files.list(bundled.get())) {
+                    s.filter(p -> p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".ogg"))
+                            .forEach(p -> {
+                                if (seen.add(p.getFileName().toString())) tracks.add(p);
+                            });
+                }
+            }
+        } catch (Exception e) {
+            error = String.valueOf(e.getMessage());
+        }
+        // 2) musicas soltas na pasta .minecraft/musicas
+        if (folder != null) {
+            try (Stream<Path> s = Files.list(folder)) {
+                s.filter(p -> p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".ogg"))
+                        .forEach(p -> {
+                            if (seen.add(p.getFileName().toString())) tracks.add(p);
+                        });
+            } catch (IOException e) {
+                error = String.valueOf(e.getMessage());
+            }
+        }
+        tracks.sort(Comparator.comparing(p -> p.getFileName().toString().toLowerCase(Locale.ROOT)));
+    }
+
+    public List<Path> getTracks() {
+        return tracks;
+    }
+
+    // ---------- controles ----------
+
+    /** Define a fila (ex: uma playlist) e toca a musica de indice idx dela. */
+    public void playQueue(List<Path> q, int idx) {
+        if (q.isEmpty()) return;
+        queue = new ArrayList<>(q);
+        play(Math.max(0, Math.min(idx, queue.size() - 1)));
+    }
+
+    private void play(int qi) {
+        if (qi < 0 || qi >= queue.size()) return;
+        stopInternal();
+        qIndex = qi;
+        currentPath = queue.get(qi);
+        paused = false;
+        loading = true;
+        error = "";
+        final int token = ++loadToken;
+        final Path path = currentPath;
+        Thread t = new Thread(() -> decode(path, token), "meuplayer-decode");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    public void togglePause() {
+        if (source == 0) return;
+        if (paused) {
+            AL10.alSourcePlay(source);
+        } else {
+            AL10.alSourcePause(source);
+        }
+        paused = !paused;
+    }
+
+    public void next() {
+        if (queue.isEmpty()) queue = new ArrayList<>(tracks);
+        if (queue.isEmpty()) return;
+        int i;
+        if (shuffle && queue.size() > 1) {
+            do {
+                i = random.nextInt(queue.size());
+            } while (i == qIndex);
+        } else {
+            i = (qIndex + 1) % queue.size();
+        }
+        play(i);
+    }
+
+    public void previous() {
+        if (queue.isEmpty()) queue = new ArrayList<>(tracks);
+        if (queue.isEmpty()) return;
+        if (qIndex < 0) {
+            play(0);
+        } else if (getPositionSeconds() > 3f) {
+            play(qIndex);
+        } else {
+            play((qIndex - 1 + queue.size()) % queue.size());
+        }
+    }
+
+    public void seek(float seconds) {
+        if (source != 0 && lengthSec > 0f) {
+            AL10.alSourcef(source, AL10.AL_SEC_OFFSET, Math.max(0f, Math.min(seconds, lengthSec - 0.1f)));
+        }
+    }
+
+    public void setVolume(float v) {
+        volume = Math.max(0f, Math.min(1f, v));
+        if (source != 0) AL10.alSourcef(source, AL10.AL_GAIN, volume);
+    }
+
+    public float getVolume() {
+        return volume;
+    }
+
+    public boolean isShuffle() {
+        return shuffle;
+    }
+
+    public void setShuffle(boolean b) {
+        shuffle = b;
+    }
+
+    public boolean isRepeat() {
+        return repeat;
+    }
+
+    public void setRepeat(boolean b) {
+        repeat = b;
+    }
+
+    public boolean isPaused() {
+        return paused;
+    }
+
+    public boolean isLoading() {
+        return loading;
+    }
+
+    public boolean isActive() {
+        return source != 0;
+    }
+
+    public Path getCurrentPath() {
+        return currentPath;
+    }
+
+    public String getError() {
+        return error;
+    }
+
+    public float getLengthSeconds() {
+        return lengthSec;
+    }
+
+    public float getPositionSeconds() {
+        return source == 0 ? 0f : AL10.alGetSourcef(source, AL10.AL_SEC_OFFSET);
+    }
+
+    /** Chamado todo tick: passa pra proxima musica quando a atual termina. */
+    public void tick() {
+        if (source == 0 || paused || loading) return;
+        if (AL10.alGetSourcei(source, AL10.AL_SOURCE_STATE) == AL10.AL_STOPPED) {
+            if (repeat) {
+                play(qIndex);
+            } else {
+                next();
+            }
+        }
+    }
+
+    // ---------- internos ----------
+
+    private void stopInternal() {
+        if (source != 0) {
+            AL10.alSourceStop(source);
+            AL10.alDeleteSources(source);
+            source = 0;
+        }
+        if (buffer != 0) {
+            AL10.alDeleteBuffers(buffer);
+            buffer = 0;
+        }
+        lengthSec = 0f;
+    }
+
+    private void decode(Path path, int token) {
+        ByteBuffer file = null;
+        ShortBuffer pcm = null;
+        int channels = 0;
+        int rate = 0;
+        int frames = 0;
+        String failure = null;
+        try {
+            byte[] bytes = Files.readAllBytes(path);
+            file = MemoryUtil.memAlloc(bytes.length);
+            file.put(bytes).flip();
+            try (MemoryStack stack = MemoryStack.stackPush()) {
+                IntBuffer err = stack.mallocInt(1);
+                long vorbis = STBVorbis.stb_vorbis_open_memory(file, err, null);
+                if (vorbis == 0L) {
+                    throw new IOException("Arquivo OGG invalido (erro " + err.get(0) + ")");
+                }
+                try {
+                    STBVorbisInfo info = STBVorbisInfo.malloc(stack);
+                    STBVorbis.stb_vorbis_get_info(vorbis, info);
+                    channels = info.channels();
+                    rate = info.sample_rate();
+                    if (channels > 2) throw new IOException("So suporto mono ou estereo");
+                    int total = STBVorbis.stb_vorbis_stream_length_in_samples(vorbis);
+                    pcm = MemoryUtil.memAllocShort(total * channels);
+                    frames = STBVorbis.stb_vorbis_get_samples_short_interleaved(vorbis, channels, pcm);
+                    pcm.limit(frames * channels);
+                } finally {
+                    STBVorbis.stb_vorbis_close(vorbis);
+                }
+            }
+        } catch (Throwable t) {
+            failure = t.getMessage() == null ? t.toString() : t.getMessage();
+            if (pcm != null) {
+                MemoryUtil.memFree(pcm);
+                pcm = null;
+            }
+        } finally {
+            if (file != null) MemoryUtil.memFree(file);
+        }
+
+        final ShortBuffer outPcm = pcm;
+        final int outChannels = channels;
+        final int outRate = rate;
+        final int outFrames = frames;
+        final String outFailure = failure;
+        Minecraft.getInstance().execute(() -> {
+            if (outFailure != null || outPcm == null) {
+                if (outPcm != null) MemoryUtil.memFree(outPcm);
+                if (token == loadToken) {
+                    loading = false;
+                    error = outFailure == null ? "Falha ao carregar" : outFailure;
+                }
+                return;
+            }
+            startPlayback(outPcm, outChannels, outRate, outFrames, token);
+        });
+    }
+
+    private void startPlayback(ShortBuffer pcm, int channels, int rate, int frames, int token) {
+        if (token != loadToken) {
+            MemoryUtil.memFree(pcm);
+            return;
+        }
+        try {
+            buffer = AL10.alGenBuffers();
+            AL10.alBufferData(buffer,
+                    channels == 1 ? AL10.AL_FORMAT_MONO16 : AL10.AL_FORMAT_STEREO16,
+                    pcm, rate);
+            source = AL10.alGenSources();
+            AL10.alSourcei(source, AL10.AL_BUFFER, buffer);
+            AL10.alSourcei(source, AL10.AL_SOURCE_RELATIVE, AL10.AL_TRUE);
+            AL10.alSource3f(source, AL10.AL_POSITION, 0f, 0f, 0f);
+            AL10.alSourcef(source, AL10.AL_GAIN, volume);
+            AL10.alSourcePlay(source);
+            lengthSec = frames / (float) rate;
+            loading = false;
+        } catch (Throwable t) {
+            error = String.valueOf(t.getMessage());
+            loading = false;
+            stopInternal();
+        } finally {
+            MemoryUtil.memFree(pcm);
+        }
+    }
+}

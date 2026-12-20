@@ -1,0 +1,15 @@
+MEU PLAYER - mod Fabric 1.21.11 (player de musicas .ogg estilo Spotify)
+As 7 musicas ja vem DENTRO do mod (assets/meuplayer/musicas) + playlists prontas.
+
+COMPILAR SEM INSTALAR NADA (GitHub):
+1) Crie conta gratis em github.com e um repositorio novo (pode ser privado).
+2) Envie TODOS os arquivos desta pasta (inclusive a pasta oculta .github).
+   Dica: o jeito mais facil e instalar o "GitHub Desktop" e arrastar a pasta.
+   As musicas pesam ~27 MB no total; nenhum arquivo passa de 25 MB, entao o upload pelo navegador funciona.
+3) Aba "Actions" > "Compilar mod" > espere ficar verde (3-5 min).
+4) Clique na execucao e baixe "meuplayer-mod" em Artifacts: dentro vem meuplayer-1.0.0.jar.
+
+INSTALAR:
+Fabric Loader (1.21.11) + Fabric API + meuplayer-1.0.0.jar na pasta mods.
+No jogo, aperte M. (Trocar: Opcoes > Controles > "Abrir Meu Player".)
+Musicas extras: coloque .ogg em .minecraft/musicas/ (aparecem junto com as do mod).

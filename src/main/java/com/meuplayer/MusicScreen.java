@@ -1,0 +1,504 @@
+package com.meuplayer;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractSliderButton;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Menu estilo Spotify.
+ * Truque: os botoes de verdade ficam "invisiveis" (so servem pra capturar clique)
+ * e todo o visual e desenhado por cima no render().
+ */
+public class MusicScreen extends Screen {
+    private static final int BG = 0xFF121212;
+    private static final int SIDE = 0xFF000000;
+    private static final int BAR = 0xFF181818;
+    private static final int HOVER = 0xFF2A2A2A;
+    private static final int GREEN = 0xFF1DB954;
+    private static final int GREEN_HI = 0xFF1ED760;
+    private static final int WHITE = 0xFFFFFFFF;
+    private static final int GRAY = 0xFFB3B3B3;
+    private static final int DIM = 0xFF6A6A6A;
+    private static final int RED = 0xFFFF5555;
+
+    private static final int SIDE_W = 130;
+    private static final int SIDE_ROW = 20;
+    private static final int ROW_H = 24;
+    private static final int BOT_H = 60;
+
+    // lembra a selecao entre aberturas do menu
+    private static String selName = null;          // null = todas as musicas
+    private static String targetPlaylist = "Favoritas";
+
+    private final MusicPlayer p = MusicPlayer.INSTANCE;
+    private final Playlists pl = Playlists.INSTANCE;
+
+    private int x0, y0, pw, ph, mainX, mainW, by, listTop, perPage;
+    private int page = 0;
+    private int maxPage = 0;
+    private List<String> names = new ArrayList<>();
+    private List<Path> songs = new ArrayList<>();
+    private int ctrlX, ctrlW, seekX, seekW, volX, volW;
+    private String status = "";
+    private long statusUntil = 0;
+    private boolean statusError = false;
+
+    public MusicScreen() {
+        super(Component.literal("Meu Player"));
+    }
+
+    // ---------------------------------------------------------------- layout / widgets
+
+    @Override
+    protected void init() {
+        p.refresh();
+        pw = Math.max(Math.min(width - 12, 330), Math.min((int) (width * 0.78), 580));
+        ph = Math.max(Math.min(height - 12, 220), Math.min((int) (height * 0.8), 350));
+        x0 = (width - pw) / 2;
+        y0 = (height - ph) / 2;
+        mainX = x0 + SIDE_W;
+        mainW = pw - SIDE_W;
+        by = y0 + ph - BOT_H;
+        listTop = y0 + 50;
+        perPage = Math.max(1, (by - 16 - listTop) / ROW_H);
+
+        names = pl.names();
+        if (selName != null && !names.contains(selName)) selName = null;
+        if (!names.contains(targetPlaylist)) targetPlaylist = names.isEmpty() ? "" : names.get(0);
+        songs = currentSongs();
+        maxPage = Math.max(0, (songs.size() - 1) / perPage);
+        page = Math.max(0, Math.min(page, maxPage));
+
+        // ---- barra lateral
+        int entries = 1 + names.size();
+        int maxSide = Math.max(1, (by - 48 - (y0 + 34)) / SIDE_ROW);
+        for (int i = 0; i < Math.min(entries, maxSide); i++) {
+            final String nm = i == 0 ? null : names.get(i - 1);
+            ghost(x0, y0 + 34 + i * SIDE_ROW, SIDE_W, SIDE_ROW, () -> {
+                selName = nm;
+                page = 0;
+                rebuildWidgets();
+            });
+        }
+        ghost(x0, by - 22, SIDE_W, 20, () -> {
+            selName = pl.create();
+            page = 0;
+            rebuildWidgets();
+        });
+        if (selName != null) {
+            ghost(x0, by - 44, SIDE_W, 20, () -> {
+                pl.delete(selName);
+                selName = null;
+                page = 0;
+                rebuildWidgets();
+            });
+        }
+
+        // ---- cabecalho
+        ghost(mainX + 90, y0 + 26, 60, 16, () -> playFrom(0));
+        if (selName == null && !names.isEmpty()) {
+            ghost(mainX + 156, y0 + 26, mainW - 166, 16, () -> {
+                int i = names.indexOf(targetPlaylist);
+                targetPlaylist = names.get((i + 1) % names.size());
+            });
+        }
+        ghost(x0 + pw - 58, y0 + 8, 18, 16, () -> {
+            page = Math.max(0, page - 1);
+            rebuildWidgets();
+        });
+        ghost(x0 + pw - 28, y0 + 8, 18, 16, () -> {
+            page = Math.min(maxPage, page + 1);
+            rebuildWidgets();
+        });
+
+        // ---- linhas de musicas
+        int start = page * perPage;
+        for (int i = 0; i < perPage; i++) {
+            int idx = start + i;
+            if (idx >= songs.size()) break;
+            final int fi = idx;
+            int ry = listTop + i * ROW_H;
+            int rw = mainW - 16;
+            ghost(mainX + 8, ry, rw - 24, ROW_H - 2, () -> playFrom(fi));
+            ghost(mainX + 8 + rw - 22, ry, 22, ROW_H - 2, () -> rowAction(fi));
+        }
+
+        // ---- barra de baixo
+        int rs = x0 + 140;
+        int re = x0 + pw - 120;
+        ctrlX = rs;
+        ctrlW = re - rs;
+        int gap = 3;
+        int avail = ctrlW - 4 * gap;
+        int[] w = {(int) (avail * 0.19), (int) (avail * 0.15), (int) (avail * 0.27), (int) (avail * 0.15), 0};
+        w[4] = avail - w[0] - w[1] - w[2] - w[3];
+        int cy = by + 10;
+        int cx = ctrlX;
+        ghost(cx, cy, w[0], 18, () -> p.setShuffle(!p.isShuffle()));
+        cx += w[0] + gap;
+        ghost(cx, cy, w[1], 18, p::previous);
+        cx += w[1] + gap;
+        ghost(cx, cy, w[2], 18, p::togglePause);
+        cx += w[2] + gap;
+        ghost(cx, cy, w[3], 18, p::next);
+        cx += w[3] + gap;
+        ghost(cx, cy, w[4], 18, () -> p.setRepeat(!p.isRepeat()));
+
+        seekX = rs + 30;
+        seekW = ctrlW - 60;
+        addRenderableWidget(new SeekSlider(seekX, by + 34, seekW, 10));
+
+        volX = re + 8;
+        volW = x0 + pw - 10 - volX;
+        addRenderableWidget(new VolumeSlider(volX, by + 28, volW, 10, p.getVolume()));
+    }
+
+    private void ghost(int x, int y, int w, int h, Runnable r) {
+        addRenderableWidget(Button.builder(Component.empty(), b -> r.run()).bounds(x, y, w, h).build());
+    }
+
+    private List<Path> currentSongs() {
+        if (selName == null) return p.getTracks();
+        List<Path> out = new ArrayList<>();
+        for (String f : pl.songs(selName)) {
+            for (Path t : p.getTracks()) {
+                if (t.getFileName().toString().equals(f)) {
+                    out.add(t);
+                    break;
+                }
+            }
+        }
+        return out;
+    }
+
+    private void playFrom(int idx) {
+        if (songs.isEmpty()) return;
+        p.playQueue(songs, idx);
+    }
+
+    private void rowAction(int idx) {
+        if (idx < 0 || idx >= songs.size()) return;
+        String file = songs.get(idx).getFileName().toString();
+        if (selName == null) {
+            if (targetPlaylist.isEmpty()) return;
+            boolean added = pl.add(targetPlaylist, file);
+            setStatus(added ? "Adicionada em " + targetPlaylist : "Já está em " + targetPlaylist, !added);
+        } else {
+            pl.remove(selName, file);
+            setStatus("Removida de " + selName, false);
+            rebuildWidgets();
+        }
+    }
+
+    private void setStatus(String s, boolean err) {
+        status = s;
+        statusError = err;
+        statusUntil = System.currentTimeMillis() + 2200;
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    // ---------------------------------------------------------------- desenho
+
+    @Override
+    public void render(GuiGraphics g, int mx, int my, float delta) {
+        super.render(g, mx, my, delta); // desenha o fundo; os botoes ficam cobertos abaixo
+
+        drawBackground(g);
+        g.fill(mainX, y0, x0 + pw, by, 0x4D000000);
+        g.fill(x0, y0, x0 + SIDE_W, by, 0x8C000000);
+        g.fill(x0, y0, x0 + pw, y0 + 2, GREEN);
+
+        drawSidebar(g, mx, my);
+        drawHeader(g, mx, my);
+        drawRows(g, mx, my);
+        drawBottom(g, mx, my);
+    }
+
+    // ---------------------------------------------------------------- imagem de fundo
+
+    private static final int BG_COLS = 160;
+    private static final int BG_ROWS = 80;
+    private static List<int[]> bgRuns = null; // {linha, colunaInicio, colunaFim, nivel}
+
+    private static void loadBackground() {
+        bgRuns = new ArrayList<>();
+        try (InputStream in = MusicScreen.class.getResourceAsStream("/assets/meuplayer/fundo.bin")) {
+            if (in == null) return;
+            byte[] d = in.readAllBytes();
+            if (d.length < BG_COLS * BG_ROWS) return;
+            for (int r = 0; r < BG_ROWS; r++) {
+                int c = 0;
+                while (c < BG_COLS) {
+                    int lv = d[r * BG_COLS + c];
+                    int e = c + 1;
+                    while (e < BG_COLS && d[r * BG_COLS + e] == lv) e++;
+                    if (lv > 0) bgRuns.add(new int[]{r, c, e, lv});
+                    c = e;
+                }
+            }
+        } catch (IOException ignored) {
+        }
+    }
+
+    /** Desenha a imagem (guardada como grade 160x80 em tons de cinza) preenchendo o painel. */
+    private void drawBackground(GuiGraphics g) {
+        g.fill(x0, y0, x0 + pw, y0 + ph, 0xFF0A0A0A);
+        if (bgRuns == null) loadBackground();
+        float cs = Math.max(pw / (float) BG_COLS, ph / (float) BG_ROWS);
+        float offX = (pw - BG_COLS * cs) / 2f;
+        float offY = (ph - BG_ROWS * cs) / 2f;
+        for (int[] run : bgRuns) {
+            int xa = Math.max(x0, x0 + Math.round(offX + run[1] * cs));
+            int xb = Math.min(x0 + pw, x0 + Math.round(offX + run[2] * cs));
+            int ya = Math.max(y0, y0 + Math.round(offY + run[0] * cs));
+            int yb = Math.min(y0 + ph, y0 + Math.round(offY + (run[0] + 1) * cs));
+            if (xa >= xb || ya >= yb) continue;
+            int v = 10 + run[3] * 11;
+            g.fill(xa, ya, xb, yb, 0xFF000000 | (v << 16) | (v << 8) | v);
+        }
+    }
+
+    private void drawSidebar(GuiGraphics g, int mx, int my) {
+        g.drawString(font, Component.literal("Meu Player").withStyle(ChatFormatting.BOLD), x0 + 10, y0 + 12, GREEN);
+
+        int entries = 1 + names.size();
+        int maxSide = Math.max(1, (by - 48 - (y0 + 34)) / SIDE_ROW);
+        for (int i = 0; i < Math.min(entries, maxSide); i++) {
+            String nm = i == 0 ? null : names.get(i - 1);
+            boolean sel = (nm == null && selName == null) || (nm != null && nm.equals(selName));
+            int y = y0 + 34 + i * SIDE_ROW;
+            boolean hov = inside(mx, my, x0, y, SIDE_W, SIDE_ROW);
+            if (sel) g.fill(x0, y, x0 + SIDE_W, y + SIDE_ROW, BAR);
+            else if (hov) g.fill(x0, y, x0 + SIDE_W, y + SIDE_ROW, 0xFF101010);
+            if (sel) g.fill(x0, y, x0 + 3, y + SIDE_ROW, GREEN);
+            String label = i == 0 ? "Todas as músicas" : nm;
+            label = font.plainSubstrByWidth(label, SIDE_W - 20);
+            g.drawString(font, label, x0 + 10, y + 6, sel ? WHITE : (hov ? WHITE : GRAY));
+        }
+
+        // nova playlist
+        boolean hovNew = inside(mx, my, x0, by - 22, SIDE_W, 20);
+        if (hovNew) g.fill(x0, by - 22, x0 + SIDE_W, by - 2, 0xFF101010);
+        g.drawString(font, "+ Nova playlist", x0 + 10, by - 16, hovNew ? GREEN_HI : GREEN);
+
+        if (selName != null) {
+            boolean hovDel = inside(mx, my, x0, by - 44, SIDE_W, 20);
+            if (hovDel) g.fill(x0, by - 44, x0 + SIDE_W, by - 24, 0xFF101010);
+            g.drawString(font, "x Excluir playlist", x0 + 10, by - 38, hovDel ? 0xFFFF8888 : RED);
+        }
+    }
+
+    private void drawHeader(GuiGraphics g, int mx, int my) {
+        String title = selName == null ? "Todas as músicas" : selName;
+        title = font.plainSubstrByWidth(title, mainW - 90);
+        g.drawString(font, Component.literal(title).withStyle(ChatFormatting.BOLD), mainX + 10, y0 + 10, WHITE);
+
+        String count = songs.size() + (songs.size() == 1 ? " música" : " músicas");
+        g.drawString(font, count, mainX + 10, y0 + 30, GRAY);
+
+        // botao "Tocar tudo"
+        boolean hovPlay = inside(mx, my, mainX + 90, y0 + 26, 60, 16);
+        g.fill(mainX + 90, y0 + 26, mainX + 150, y0 + 42, hovPlay ? GREEN_HI : GREEN);
+        String pt = "Tocar tudo";
+        g.drawString(font, pt, mainX + 90 + (60 - font.width(pt)) / 2, y0 + 30, 0xFF000000);
+
+        // destino das musicas adicionadas
+        if (selName == null && !names.isEmpty()) {
+            int tw = mainW - 166;
+            boolean hov = inside(mx, my, mainX + 156, y0 + 26, tw, 16);
+            g.fill(mainX + 156, y0 + 26, mainX + 156 + tw, y0 + 42, hov ? 0xFF3A3A3A : HOVER);
+            String t = font.plainSubstrByWidth("+ vai para: " + targetPlaylist, tw - 8);
+            g.drawString(font, t, mainX + 160, y0 + 30, WHITE);
+        }
+
+        // paginacao
+        boolean hp = inside(mx, my, x0 + pw - 58, y0 + 8, 18, 16);
+        boolean hn = inside(mx, my, x0 + pw - 28, y0 + 8, 18, 16);
+        g.fill(x0 + pw - 58, y0 + 8, x0 + pw - 40, y0 + 24, hp ? 0xFF3A3A3A : HOVER);
+        g.fill(x0 + pw - 28, y0 + 8, x0 + pw - 10, y0 + 24, hn ? 0xFF3A3A3A : HOVER);
+        g.drawString(font, "<", x0 + pw - 52, y0 + 12, page > 0 ? WHITE : DIM);
+        g.drawString(font, ">", x0 + pw - 22, y0 + 12, page < maxPage ? WHITE : DIM);
+        String pg = (page + 1) + "/" + (maxPage + 1);
+        g.drawString(font, pg, x0 + pw - 62 - font.width(pg), y0 + 12, DIM);
+    }
+
+    private void drawRows(GuiGraphics g, int mx, int my) {
+        if (songs.isEmpty()) {
+            String m1 = selName == null
+                    ? "Nenhuma música .ogg encontrada."
+                    : "Essa playlist está vazia.";
+            String m2 = selName == null
+                    ? "Coloque os arquivos na pasta musicas do jogo."
+                    : "Vá em \"Todas as músicas\" e clique no + das faixas.";
+            g.drawString(font, font.plainSubstrByWidth(m1, mainW - 20), mainX + 10, listTop + 6, GRAY);
+            g.drawString(font, font.plainSubstrByWidth(m2, mainW - 20), mainX + 10, listTop + 20, DIM);
+            return;
+        }
+        Path now = p.getCurrentPath();
+        int start = page * perPage;
+        for (int i = 0; i < perPage; i++) {
+            int idx = start + i;
+            if (idx >= songs.size()) break;
+            Path song = songs.get(idx);
+            boolean playing = now != null && now.equals(song) && (p.isActive() || p.isLoading());
+            int rx = mainX + 8;
+            int ry = listTop + i * ROW_H;
+            int rw = mainW - 16;
+            boolean hov = inside(mx, my, rx, ry, rw, ROW_H - 2);
+            if (hov) g.fill(rx, ry, rx + rw, ry + ROW_H - 2, HOVER);
+            else if (playing) g.fill(rx, ry, rx + rw, ry + ROW_H - 2, BAR);
+
+            int ty = ry + (ROW_H - 2 - 8) / 2;
+            String num = playing ? ">" : String.valueOf(idx + 1);
+            g.drawString(font, num, rx + 6, ty, playing ? GREEN : DIM);
+
+            String n = song.getFileName().toString();
+            n = n.substring(0, n.length() - 4);
+            n = font.plainSubstrByWidth(n, rw - 62);
+            g.drawString(font, n, rx + 24, ty, playing ? GREEN : WHITE);
+
+            boolean hovAct = inside(mx, my, rx + rw - 22, ry, 22, ROW_H - 2);
+            String act = selName == null ? "+" : "x";
+            int col = selName == null ? (hovAct ? GREEN_HI : GREEN) : (hovAct ? 0xFFFF8888 : RED);
+            g.drawString(font, act, rx + rw - 14, ty, col);
+        }
+
+        if (System.currentTimeMillis() < statusUntil) {
+            String s = font.plainSubstrByWidth(status, mainW - 20);
+            g.drawString(font, s, mainX + 10, by - 12, statusError ? RED : GREEN);
+        }
+    }
+
+    private void drawBottom(GuiGraphics g, int mx, int my) {
+        g.fill(x0, by, x0 + pw, y0 + ph, BAR);
+        g.fill(x0, by, x0 + pw, by + 1, HOVER);
+
+        // musica atual (esquerda)
+        Path now = p.getCurrentPath();
+        String title;
+        if (p.isLoading()) title = "Carregando...";
+        else if (now != null && p.isActive()) {
+            title = now.getFileName().toString();
+            title = title.substring(0, title.length() - 4);
+        } else title = "Nada tocando";
+        g.drawString(font, "Tocando agora", x0 + 10, by + 10, DIM);
+        g.drawString(font, font.plainSubstrByWidth(title, 118), x0 + 10, by + 22, WHITE);
+        if (!p.getError().isEmpty()) {
+            g.drawString(font, font.plainSubstrByWidth(p.getError(), 118), x0 + 10, by + 36, RED);
+        }
+
+        // controles
+        int gap = 3;
+        int avail = ctrlW - 4 * gap;
+        int[] w = {(int) (avail * 0.19), (int) (avail * 0.15), (int) (avail * 0.27), (int) (avail * 0.15), 0};
+        w[4] = avail - w[0] - w[1] - w[2] - w[3];
+        int cy = by + 10;
+        int cx = ctrlX;
+        button(g, mx, my, cx, cy, w[0], 18, "Mix", false, p.isShuffle());
+        cx += w[0] + gap;
+        button(g, mx, my, cx, cy, w[1], 18, "|<", false, false);
+        cx += w[1] + gap;
+        String pp = (p.isActive() && !p.isPaused()) ? "Pause" : "Play";
+        button(g, mx, my, cx, cy, w[2], 18, pp, true, false);
+        cx += w[2] + gap;
+        button(g, mx, my, cx, cy, w[3], 18, ">|", false, false);
+        cx += w[3] + gap;
+        button(g, mx, my, cx, cy, w[4], 18, "Loop", false, p.isRepeat());
+
+        // progresso
+        float pos = p.getPositionSeconds();
+        float len = p.getLengthSeconds();
+        g.drawString(font, fmt(pos), ctrlX, by + 34, GRAY);
+        String total = fmt(len);
+        g.drawString(font, total, ctrlX + ctrlW - font.width(total), by + 34, GRAY);
+        g.fill(seekX, by + 34, seekX + seekW, by + 44, BAR); // cobre o slider invisivel
+        g.fill(seekX, by + 37, seekX + seekW, by + 41, 0xFF4D4D4D);
+        float ratio = len > 0f ? Math.min(1f, pos / len) : 0f;
+        int filled = (int) (seekW * ratio);
+        boolean hovSeek = inside(mx, my, seekX, by + 34, seekW, 10);
+        g.fill(seekX, by + 37, seekX + filled, by + 41, hovSeek ? GREEN_HI : WHITE);
+        if (hovSeek) g.fill(seekX + filled - 2, by + 35, seekX + filled + 2, by + 43, WHITE);
+
+        // volume
+        String vol = "Volume " + Math.round(p.getVolume() * 100) + "%";
+        g.drawString(font, font.plainSubstrByWidth(vol, volW + 4), volX, by + 14, GRAY);
+        g.fill(volX, by + 28, volX + volW, by + 38, BAR);
+        g.fill(volX, by + 31, volX + volW, by + 35, 0xFF4D4D4D);
+        int vf = (int) (volW * p.getVolume());
+        boolean hovVol = inside(mx, my, volX, by + 28, volW, 10);
+        g.fill(volX, by + 31, volX + vf, by + 35, hovVol ? GREEN_HI : WHITE);
+        if (hovVol) g.fill(volX + vf - 2, by + 29, volX + vf + 2, by + 37, WHITE);
+    }
+
+    private void button(GuiGraphics g, int mx, int my, int x, int y, int w, int h,
+                        String label, boolean primary, boolean on) {
+        boolean hov = inside(mx, my, x, y, w, h);
+        int bg;
+        int fg;
+        if (primary) {
+            bg = hov ? GREEN_HI : GREEN;
+            fg = 0xFF000000;
+        } else {
+            bg = hov ? 0xFF3A3A3A : HOVER;
+            fg = on ? GREEN : WHITE;
+        }
+        g.fill(x, y, x + w, y + h, bg);
+        if (on) g.fill(x, y + h - 2, x + w, y + h, GREEN);
+        String l = font.plainSubstrByWidth(label, w - 2);
+        g.drawString(font, l, x + (w - font.width(l)) / 2, y + (h - 8) / 2, fg);
+    }
+
+    private static boolean inside(int mx, int my, int x, int y, int w, int h) {
+        return mx >= x && mx < x + w && my >= y && my < y + h;
+    }
+
+    private static String fmt(float sec) {
+        int s = (int) sec;
+        return String.format("%d:%02d", s / 60, s % 60);
+    }
+
+    // ---------------------------------------------------------------- sliders invisiveis
+
+    private static class VolumeSlider extends AbstractSliderButton {
+        VolumeSlider(int x, int y, int w, int h, double value) {
+            super(x, y, w, h, Component.empty(), value);
+        }
+
+        @Override
+        protected void updateMessage() {
+        }
+
+        @Override
+        protected void applyValue() {
+            MusicPlayer.INSTANCE.setVolume((float) value);
+        }
+    }
+
+    private static class SeekSlider extends AbstractSliderButton {
+        SeekSlider(int x, int y, int w, int h) {
+            super(x, y, w, h, Component.empty(), 0.0);
+        }
+
+        @Override
+        protected void updateMessage() {
+        }
+
+        @Override
+        protected void applyValue() {
+            MusicPlayer.INSTANCE.seek((float) value * MusicPlayer.INSTANCE.getLengthSeconds());
+        }
+    }
+}
