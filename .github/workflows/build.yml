@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -23,3 +26,9 @@ jobs:
         with:
           name: meuplayer-mod
           path: build/libs/meuplayer-1.0.0.jar
+      - name: Publicar o jar na aba Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete jar --yes --cleanup-tag || true
+          gh release create jar build/libs/meuplayer-1.0.0.jar --title "Meu Player (jar pronto)" --notes "Baixe o meuplayer-1.0.0.jar abaixo e coloque na pasta mods."
