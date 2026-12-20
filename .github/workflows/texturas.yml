@@ -1,0 +1,23 @@
+name: Publicar texturas
+
+on:
+  push:
+    paths:
+      - 'texturas/**'
+      - '.github/workflows/texturas.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  texturas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publicar zips na aba Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete texturas --yes --cleanup-tag || true
+          gh release create texturas texturas/*.zip --title "Texturas" --notes "Colecao de texturas. Baixe o .zip e coloque na pasta resourcepacks do Minecraft."
