@@ -972,7 +972,10 @@ public class MusicScreen extends Screen {
     public void render(GuiGraphics g, int mx, int my, float delta) {
         if (pendingRebuild) {
             pendingRebuild = false;
-            rebuildWidgets();
+            // Nao usa rebuildWidgets(): nas versoes novas ele tira o foco da busca (foco vai para o
+            // primeiro botao quando a ultima entrada foi do teclado) e era preciso clicar a cada letra.
+            clearWidgets();
+            init();
         }
         super.render(g, mx, my, delta); // desenha o fundo; os botoes ficam cobertos abaixo
         long nowMs = System.currentTimeMillis();
