@@ -106,7 +106,7 @@ public class MusicScreen extends Screen {
     private static final String LBL_PAUSE = "Tecla para pausar a música:";
     private static final String LBL_NEXT = "Tecla para a próxima música:";
     private int sKeyX, sKeyY, sKeyW, sSwX, sSwY, sThX, sThY, sThW, sThH;
-    private static final int SW = 14, SW_GAP = 5, TH_GAP = 4;
+    private static final int SW = 14, SW_GAP = 5, TH_GAP = 4, SW_PER = 10;
 
     private int tc() {
         return Config.TEXT_COLORS[Math.max(0, Math.min(Config.INSTANCE.textColor, Config.TEXT_COLORS.length - 1))];
@@ -524,7 +524,7 @@ public class MusicScreen extends Screen {
         sSwY = sTop + 12;
         sCols = mainW >= 400 ? 7 : 5;
         sThW = (mainW - 16 - (sCols - 1) * TH_GAP) / sCols;
-        sThY = sSwY + 32;
+        sThY = sSwY + 46;
         int rows = (Config.BG_COUNT + sCols) / sCols;
         int availH = by - 8 - sThY;
         sThH = Math.max(14, Math.min(sThW * 5 / 8, (availH - (rows - 1) * TH_GAP) / rows));
@@ -575,7 +575,7 @@ public class MusicScreen extends Screen {
         } else if (settingsTab == 1) {
             for (int i = 0; i < Config.ACCENTS.length; i++) {
                 final int fi = i;
-                ghost(sSwX + i * (SW + SW_GAP), sSwY, SW, SW, () -> {
+                ghost(sSwX + (i % SW_PER) * (SW + SW_GAP), sSwY + (i / SW_PER) * (SW + SW_GAP), SW, SW, () -> {
                     Config.INSTANCE.accent = fi;
                     Config.INSTANCE.save();
                 });
@@ -638,12 +638,12 @@ public class MusicScreen extends Screen {
         } else {
             for (int i = 0; i < Config.TEXT_COLORS.length; i++) {
                 final int fi = i;
-                ghost(sSwX + i * (SW + SW_GAP), sSwY, SW, SW, () -> {
+                ghost(sSwX + (i % SW_PER) * (SW + SW_GAP), sSwY + (i / SW_PER) * (SW + SW_GAP), SW, SW, () -> {
                     Config.INSTANCE.textColor = fi;
                     Config.INSTANCE.save();
                 });
             }
-            ghost(sSwX, sTop + 40, 120, 16, () -> {
+            ghost(sSwX, sTop + 56, 120, 16, () -> {
                 Config.INSTANCE.bold = !Config.INSTANCE.bold;
                 Config.INSTANCE.save();
             });
@@ -1193,9 +1193,9 @@ public class MusicScreen extends Screen {
         } else if (settingsTab == 1) {
             text(g, "Cor do menu", mainX + 10, sTop, GRAY);
             for (int i = 0; i < Config.ACCENTS.length; i++) {
-                int x = sSwX + i * (SW + SW_GAP);
-                if (i == Config.INSTANCE.accent) g.fill(x - 2, sSwY - 2, x + SW + 2, sSwY + SW + 2, WHITE);
-                g.fill(x, sSwY, x + SW, sSwY + SW, Config.ACCENTS[i]);
+                int x = sSwX + (i % SW_PER) * (SW + SW_GAP), y = sSwY + (i / SW_PER) * (SW + SW_GAP);
+                if (i == Config.INSTANCE.accent) g.fill(x - 2, y - 2, x + SW + 2, y + SW + 2, WHITE);
+                g.fill(x, y, x + SW, y + SW, Config.ACCENTS[i]);
             }
             text(g, "Imagem de fundo", mainX + 10, sThY - 12, GRAY);
             for (int i = 0; i <= Config.BG_COUNT; i++) {
@@ -1217,17 +1217,17 @@ public class MusicScreen extends Screen {
         } else if (settingsTab == 2) {
             text(g, "Cor das letras", mainX + 10, sTop, GRAY);
             for (int i = 0; i < Config.TEXT_COLORS.length; i++) {
-                int x = sSwX + i * (SW + SW_GAP);
-                if (i == Config.INSTANCE.textColor) g.fill(x - 2, sSwY - 2, x + SW + 2, sSwY + SW + 2, green());
-                g.fill(x, sSwY, x + SW, sSwY + SW, Config.TEXT_COLORS[i]);
+                int x = sSwX + (i % SW_PER) * (SW + SW_GAP), y = sSwY + (i / SW_PER) * (SW + SW_GAP);
+                if (i == Config.INSTANCE.textColor) g.fill(x - 2, y - 2, x + SW + 2, y + SW + 2, green());
+                g.fill(x, y, x + SW, y + SW, Config.TEXT_COLORS[i]);
             }
-            boolean hb = inside(mx, my, sSwX, sTop + 40, 120, 16);
-            rfill(g, sSwX, sTop + 40, sSwX + 120, sTop + 56, hb ? 0xFF3A3A3A : HOVER);
+            boolean hb = inside(mx, my, sSwX, sTop + 56, 120, 16);
+            rfill(g, sSwX, sTop + 56, sSwX + 120, sTop + 72, hb ? 0xFF3A3A3A : HOVER);
             String bl = "Negrito: " + (Config.INSTANCE.bold ? "ligado" : "desligado");
-            g.drawString(font, bl, sSwX + (120 - font.width(bl)) / 2, sTop + 44, Config.INSTANCE.bold ? green() : WHITE);
-            text(g, "Exemplo:", mainX + 10, sTop + 68, GRAY);
-            text(g, "Comedinha ficou bravo 2 Grave Speed Up", mainX + 10, sTop + 82, tc());
-            text(g, "Tocando agora - Os Barões da Pisadinha", mainX + 10, sTop + 96, tc());
+            g.drawString(font, bl, sSwX + (120 - font.width(bl)) / 2, sTop + 60, Config.INSTANCE.bold ? green() : WHITE);
+            text(g, "Exemplo:", mainX + 10, sTop + 82, GRAY);
+            text(g, "Comedinha ficou bravo 2 Grave Speed Up", mainX + 10, sTop + 96, tc());
+            text(g, "Tocando agora - Os Barões da Pisadinha", mainX + 10, sTop + 110, tc());
         } else if (settingsTab == 3) {
             text(g, "Temporizador para dormir", mainX + 10, sTop, GRAY);
             int bw = (mainW - 20 - 3 * 4) / 4;

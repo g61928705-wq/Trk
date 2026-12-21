@@ -17,13 +17,19 @@ public class Config {
 
     public static final int[] ACCENTS = {
             0xFF1DB954, 0xFF3B82F6, 0xFFA855F7, 0xFFEF4444, 0xFFF97316,
-            0xFFEC4899, 0xFFEAB308, 0xFF06B6D4, 0xFFE5E5E5
+            0xFFEC4899, 0xFFEAB308, 0xFF06B6D4, 0xFFE5E5E5, 0xFF84CC16,
+            0xFF14B8A6, 0xFF38BDF8, 0xFF6366F1, 0xFF8B5CF6, 0xFFD946EF,
+            0xFFFF2D87, 0xFFBE123C, 0xFFD4A017, 0xFFC2763A, 0xFF94A3B8
     };
     public static final String[] ACCENT_NAMES = {
-            "Verde", "Azul", "Roxo", "Vermelho", "Laranja", "Rosa", "Amarelo", "Ciano", "Branco"
+            "Verde", "Azul", "Roxo", "Vermelho", "Laranja", "Rosa", "Amarelo", "Ciano", "Branco", "Lima",
+            "Turquesa", "Azul claro", "Índigo", "Violeta", "Magenta", "Rosa choque", "Vinho", "Dourado", "Bronze", "Cinza"
     };
     public static final int[] TEXT_COLORS = {
-            0xFFFFFFFF, 0xFFFFE066, 0xFF67E8F9, 0xFFF9A8D4, 0xFF86EFAC, 0xFFFDBA74
+            0xFFFFFFFF, 0xFFFFE066, 0xFF67E8F9, 0xFFF9A8D4, 0xFF86EFAC, 0xFFFDBA74,
+            0xFFC4B5FD, 0xFF93C5FD, 0xFFFCA5A5, 0xFFBEF264, 0xFF5EEAD4, 0xFFFCD34D,
+            0xFFF0ABFC, 0xFFFED7AA, 0xFFD4D4D8, 0xFF6EE7B7, 0xFF7DD3FC, 0xFFFF7AB6,
+            0xFFFDA4AF, 0xFFFDE68A
     };
     public static final int BG_COUNT = 28;
 
