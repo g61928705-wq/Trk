@@ -146,9 +146,9 @@ public class MusicScreen extends Screen {
     protected void init() {
         int sz = Config.INSTANCE.size;
         double fwd = sz == 0 ? 0.58 : sz == 1 ? 0.78 : 0.94;
-        double fht = sz == 0 ? 0.62 : sz == 1 ? 0.80 : 0.92;
+        double fht = sz == 0 ? 0.66 : sz == 1 ? 0.80 : 0.92;
         int capW = sz == 0 ? 440 : sz == 1 ? 580 : 820;
-        int capH = sz == 0 ? 260 : sz == 1 ? 350 : 470;
+        int capH = sz == 0 ? 290 : sz == 1 ? 350 : 470;
         pw = Math.max(Math.min(width - 12, 330), Math.min((int) (width * fwd), capW));
         ph = Math.max(Math.min(height - 12, 220), Math.min((int) (height * fht), capH));
         x0 = (width - pw) / 2;
