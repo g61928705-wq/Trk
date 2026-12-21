@@ -58,7 +58,7 @@ public class MusicScreen extends Screen {
     private long flashAt = 0;
     private static long listAt = 0;
     private static String lastSig = "";
-    private final boolean[] kHeld = new boolean[5];
+    private final boolean[] kHeld = new boolean[13];
     private EditBox searchBox;
     private static int filter = 0;                 // 0 = tudo, 1 = normais, 2 = speed up / grave
     private static boolean regMode = false;        // tela de login: false = entrar, true = criar conta
@@ -269,6 +269,14 @@ public class MusicScreen extends Screen {
         });
 
         // ---- busca por nome
+        if (!query.isEmpty()) {
+            String cnt0 = songs.size() + (songs.size() == 1 ? " música" : " músicas");
+            ghost(mainX + 10 + mainW - 20 - 8 - font.width(cnt0) - 16, y0 + 64, 14, 14, () -> {
+                query = "";
+                page = 0;
+                rebuildWidgets();
+            });
+        }
         searchBox = new EditBox(font, mainX + 10, y0 + 64, mainW - 20, 14, Component.empty());
         searchBox.setMaxLength(40);
         searchBox.setValue(query);
@@ -558,6 +566,18 @@ public class MusicScreen extends Screen {
                 final int mins = SLEEP_MINS[i];
                 ghost(mainX + 10 + i * (bw + 4), sTop + 12, bw, 16, () -> p.setSleepMinutes(mins));
             }
+            ghost(mainX + 10, sTop + 88, 170, 16, () -> {
+                Config.INSTANCE.toast = !Config.INSTANCE.toast;
+                Config.INSTANCE.save();
+            });
+            ghost(mainX + 186, sTop + 88, mainW - 196, 16, () -> {
+                Config.INSTANCE.autoplay = !Config.INSTANCE.autoplay;
+                Config.INSTANCE.save();
+            });
+            ghost(mainX + 10, sTop + 108, 170, 16, () -> {
+                if (p.playLast()) setStatus("Continuando a última música", false);
+                else setStatus("Ainda não há última música", true);
+            });
             ghost(mainX + 186, sTop + 52, mainW - 196, 16, () -> {
                 Config.INSTANCE.indep = !Config.INSTANCE.indep;
                 Config.INSTANCE.save();
@@ -690,7 +710,9 @@ public class MusicScreen extends Screen {
     /** Atalhos do teclado dentro do menu (so quando a busca nao esta ativa). */
     private void pollShortcuts() {
         long win = GLFW.glfwGetCurrentContext();
-        int[] keys = {GLFW.GLFW_KEY_P, GLFW.GLFW_KEY_N, GLFW.GLFW_KEY_B, GLFW.GLFW_KEY_UP, GLFW.GLFW_KEY_DOWN};
+        int[] keys = {GLFW.GLFW_KEY_P, GLFW.GLFW_KEY_N, GLFW.GLFW_KEY_B, GLFW.GLFW_KEY_UP, GLFW.GLFW_KEY_DOWN,
+                GLFW.GLFW_KEY_S, GLFW.GLFW_KEY_L, GLFW.GLFW_KEY_F, GLFW.GLFW_KEY_R,
+                GLFW.GLFW_KEY_EQUAL, GLFW.GLFW_KEY_MINUS, GLFW.GLFW_KEY_KP_ADD, GLFW.GLFW_KEY_KP_SUBTRACT};
         boolean typing = searchBox != null && searchBox.isFocused();
         for (int i = 0; i < keys.length; i++) {
             boolean down = GLFW.glfwGetKey(win, keys[i]) == GLFW.GLFW_PRESS;
@@ -702,7 +724,31 @@ public class MusicScreen extends Screen {
                 case 1 -> p.next();
                 case 2 -> p.previous();
                 case 3 -> { if (page > 0) { page--; rebuildWidgets(); } }
-                default -> { if (page < maxPage) { page++; rebuildWidgets(); } }
+                case 4 -> { if (page < maxPage) { page++; rebuildWidgets(); } }
+                case 5 -> {
+                    p.setShuffle(!p.isShuffle());
+                    setStatus("Mix " + (p.isShuffle() ? "ligado" : "desligado"), false);
+                }
+                case 6 -> {
+                    p.setRepeat(!p.isRepeat());
+                    setStatus("Loop " + (p.isRepeat() ? "ligado" : "desligado"), false);
+                }
+                case 7 -> {
+                    Path cp = p.getCurrentPath();
+                    if (cp == null) setStatus("Nada tocando para favoritar", true);
+                    else if (Playlists.INSTANCE.add("Favoritas", cp.getFileName().toString()))
+                        setStatus("Adicionada às Favoritas", false);
+                    else setStatus("Já está nas Favoritas", false);
+                }
+                case 8 -> p.playRandom();
+                case 9, 11 -> {
+                    p.setVolume(p.getVolume() + 0.05f);
+                    setStatus("Volume " + Math.round(p.getVolume() * 100) + "%", false);
+                }
+                default -> {
+                    p.setVolume(p.getVolume() - 0.05f);
+                    setStatus("Volume " + Math.round(p.getVolume() * 100) + "%", false);
+                }
             }
         }
     }
@@ -1128,9 +1174,14 @@ public class MusicScreen extends Screen {
                 g.drawString(font, fit(il, iw - 4), ix + (iw - Math.min(font.width(il), iw - 4)) / 2, sTop + 56, Config.INSTANCE.indep ? green() : WHITE);
             }
             text(g, "Som livre: a música não muda com o volume-mestre do jogo", mainX + 10, sTop + 72, DIM);
-            text(g, "Atalhos no menu", mainX + 10, sTop + 88, GRAY);
-            text(g, "P pausa/continua   N próxima   B anterior", mainX + 10, sTop + 100, tc());
-            text(g, "Setas cima/baixo: mudar de página", mainX + 10, sTop + 112, tc());
+            pill(g, mx, my, mainX + 10, sTop + 88, 170, "Aviso ao trocar: " + (Config.INSTANCE.toast ? "sim" : "não"), Config.INSTANCE.toast);
+            pill(g, mx, my, mainX + 186, sTop + 88, mainW - 196, "Tocar ao abrir: " + (Config.INSTANCE.autoplay ? "sim" : "não"), Config.INSTANCE.autoplay);
+            pill(g, mx, my, mainX + 10, sTop + 108, 170, "Continuar última música", true);
+            long ls = Config.INSTANCE.listenSec;
+            text(g, fit("Ouvido: " + (ls / 3600) + "h " + ((ls % 3600) / 60) + "min  •  Tocadas: " + Config.INSTANCE.plays, mainW - 20), mainX + 10, sTop + 130, tc());
+            text(g, "Atalhos no menu", mainX + 10, sTop + 146, GRAY);
+            text(g, fit("P pausa  N próxima  B anterior  S mix  L loop", mainW - 20), mainX + 10, sTop + 158, tc());
+            text(g, fit("F favoritar  R aleatória  +/- volume  setas: página", mainW - 20), mainX + 10, sTop + 170, tc());
         }
     }
 
@@ -1184,6 +1235,13 @@ public class MusicScreen extends Screen {
         text(g, pg, x0 + pw - 62 - font.width(pg), y0 + 12, DIM);
     }
 
+    private void pill(GuiGraphics g, int mx, int my, int x, int y, int w, String label, boolean on) {
+        boolean hv = inside(mx, my, x, y, w, 16);
+        rfill(g, x, y, x + w, y + 16, hv ? 0xFF404040 : HOVER);
+        String l = fit(label, w - 4);
+        g.drawString(font, l, x + (w - font.width(l)) / 2, y + 4, on ? green() : WHITE);
+    }
+
     private void drawSearch(GuiGraphics g) {
         int sx = mainX + 10, sy = y0 + 64, sw = mainW - 20;
         boolean foc = searchBox != null && searchBox.isFocused();
@@ -1204,6 +1262,7 @@ public class MusicScreen extends Screen {
         }
         if (foc && query.isEmpty() && (System.currentTimeMillis() / 500) % 2 == 0) g.fill(sx + 5, sy + 2, sx + 6, sy + 12, WHITE);
         text(g, cnt, sx + sw - 6 - cw, sy + 3, DIM);
+        if (!query.isEmpty()) text(g, "x", sx + sw - 8 - cw - 12, sy + 3, WHITE);
     }
 
     private void drawRows(GuiGraphics g, int mx, int my) {

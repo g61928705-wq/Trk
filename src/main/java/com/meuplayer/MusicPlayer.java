@@ -1,6 +1,7 @@
 package com.meuplayer;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import org.lwjgl.openal.AL10;
 import org.lwjgl.openal.ALC;
 import org.lwjgl.openal.ALC10;
@@ -283,12 +284,43 @@ public class MusicPlayer {
      * abaixava a musica junto. Aqui o ganho da musica compensa esse valor, entao o volume
      * do mod fica independente do volume do jogo.
      */
+    private long playStartMs = 0;
+    private long lastStatMs = 0;
+    private long statAccMs = 0;
+    private boolean autoDone = false;
+
+    /** Toca de novo a ultima musica ouvida (guardada na configuracao). */
+    public boolean playLast() {
+        String n = Config.INSTANCE.lastSong;
+        if (n == null || n.isEmpty()) return false;
+        refresh();
+        for (List<Path> src : List.of(new ArrayList<>(tracks), new ArrayList<>(getExclusiveTracks()))) {
+            for (int i = 0; i < src.size(); i++) {
+                if (src.get(i).getFileName().toString().equals(n)) {
+                    playQueue(src, i);
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Toca uma musica qualquer de "Todas as musicas". */
+    public void playRandom() {
+        refresh();
+        if (tracks.isEmpty()) return;
+        List<Path> all = new ArrayList<>(tracks);
+        playQueue(all, random.nextInt(all.size()));
+    }
+
     private void applyGain() {
         if (source == 0) return;
         begin();
         try {
             float lg = altActive ? 1f : AL10.alGetListenerf(AL10.AL_GAIN);
-            float t = lg > 0.001f ? volume / lg : volume;
+            float fade = Math.max(0.05f, Math.min(1f, (System.currentTimeMillis() - playStartMs) / 1500f));
+            float vv = volume * fade;
+            float t = lg > 0.001f ? vv / lg : vv;
             t = Math.max(0f, Math.min(t, 8f));
             AL10.alSourcef(source, AL10.AL_MAX_GAIN, Math.max(1f, t));
             AL10.alSourcef(source, AL10.AL_GAIN, t);
@@ -300,6 +332,24 @@ public class MusicPlayer {
     }
 
     public void tick() {
+        if (!autoDone) {
+            Minecraft mc0 = Minecraft.getInstance();
+            if (mc0.level != null) {
+                autoDone = true;
+                if (Config.INSTANCE.autoplay && source == 0 && !loading) playRandom();
+            }
+        }
+        // estatisticas de uso: conta o tempo em que a musica esta tocando
+        long nowMs = System.currentTimeMillis();
+        if (source != 0 && !paused && !loading) {
+            if (lastStatMs > 0) statAccMs += Math.min(nowMs - lastStatMs, 250);
+            if (statAccMs >= 1000) {
+                Config.INSTANCE.listenSec += statAccMs / 1000;
+                statAccMs %= 1000;
+                if (Config.INSTANCE.listenSec % 180 == 0) Config.INSTANCE.save();
+            }
+        }
+        lastStatMs = nowMs;
         if (source != 0 && !loading) applyGain();
         if (sleepAt > 0 && System.currentTimeMillis() >= sleepAt) {
             sleepAt = 0;
@@ -473,6 +523,19 @@ public class MusicPlayer {
         begin();
         try {
             srcInAlt = altActive;
+            playStartMs = System.currentTimeMillis();
+            Config.INSTANCE.plays++;
+            if (currentPath != null) {
+                Config.INSTANCE.lastSong = currentPath.getFileName().toString();
+                if (Config.INSTANCE.toast) {
+                    try {
+                        String nm = Config.INSTANCE.lastSong;
+                        if (nm.toLowerCase(Locale.ROOT).endsWith(".ogg")) nm = nm.substring(0, nm.length() - 4);
+                        Minecraft.getInstance().gui.setOverlayMessage(Component.literal("\u266A " + nm), false);
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }
             buffer = AL10.alGenBuffers();
             AL10.alBufferData(buffer,
                     channels == 1 ? AL10.AL_FORMAT_MONO16 : AL10.AL_FORMAT_STEREO16,

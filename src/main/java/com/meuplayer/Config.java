@@ -33,6 +33,11 @@ public class Config {
     public boolean bold = false;
     public boolean welcome = true; // tela "Bem-vindo, meu nobre" ao abrir o menu
     public int sort = 0;       // 0 = A-Z, 1 = Z-A, 2 = ordem original da playlist
+    public boolean toast = true;      // aviso "Tocando agora" na tela do jogo
+    public boolean autoplay = false;  // tocar uma musica ao entrar no jogo
+    public long listenSec = 0;        // tempo total ouvido
+    public int plays = 0;             // musicas tocadas
+    public String lastSong = "";      // ultima musica tocada
     public boolean indep = true; // musica independente do volume-mestre do jogo
     public float volume = 0.7f;
     public boolean shuffle = false;
@@ -56,6 +61,11 @@ public class Config {
                     sort = c.sort;
                     volume = c.volume;
                     indep = c.indep;
+                    toast = c.toast;
+                    autoplay = c.autoplay;
+                    listenSec = Math.max(0, c.listenSec);
+                    plays = Math.max(0, c.plays);
+                    lastSong = c.lastSong == null ? "" : c.lastSong;
                     shuffle = c.shuffle;
                     repeat = c.repeat;
                 }
