@@ -33,6 +33,7 @@ public class Config {
     public boolean bold = false;
     public boolean welcome = true; // tela "Bem-vindo, meu nobre" ao abrir o menu
     public int sort = 0;       // 0 = A-Z, 1 = Z-A, 2 = ordem original da playlist
+    public int[] mkeys = null;        // teclas dos atalhos dentro do menu (codigos GLFW)
     public boolean toast = true;      // aviso "Tocando agora" na tela do jogo
     public boolean autoplay = false;  // tocar uma musica ao entrar no jogo
     public long listenSec = 0;        // tempo total ouvido
@@ -43,6 +44,22 @@ public class Config {
     public boolean shuffle = false;
     public boolean repeat = false;
     public int bg = 0; // -1 = fundo padrao desenhado; 0..12 = imagens
+
+    /** Ordem: pausar, proxima, anterior, mix, loop, favoritar, aleatoria, vol+, vol-, pagina anterior, pagina seguinte. */
+    public static int[] defaultKeys() {
+        return new int[]{80, 78, 66, 83, 76, 70, 82, 61, 45, 265, 264};
+    }
+
+    public int key(int i) {
+        return (mkeys != null && mkeys.length == 11) ? mkeys[i] : defaultKeys()[i];
+    }
+
+    public void setKey(int i, int code) {
+        if (mkeys == null || mkeys.length != 11) mkeys = defaultKeys();
+        for (int j = 0; j < mkeys.length; j++) if (j != i && mkeys[j] == code) mkeys[j] = mkeys[i]; // troca
+        mkeys[i] = code;
+        save();
+    }
 
     private Path file;
 
@@ -62,6 +79,7 @@ public class Config {
                     volume = c.volume;
                     indep = c.indep;
                     toast = c.toast;
+                    mkeys = (c.mkeys != null && c.mkeys.length == 11) ? c.mkeys : null;
                     autoplay = c.autoplay;
                     listenSec = Math.max(0, c.listenSec);
                     plays = Math.max(0, c.plays);

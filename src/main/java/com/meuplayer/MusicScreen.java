@@ -88,9 +88,11 @@ public class MusicScreen extends Screen {
     private static final String[] SORTS = {"A-Z", "Z-A", "Original"};
     private static final int[] SLEEP_MINS = {0, 15, 30, 60};
     private static final String[] SIZES = {"Pequeno", "Médio", "Grande"};
-    private static final String[] TABS = {"Geral", "Visual", "Letras", "Extras"};
+    private static final String[] TABS = {"Geral", "Visual", "Letras", "Extras", "Teclas"};
+    private static final String[] KEY_LABELS = {"Pausar", "Próxima", "Anterior", "Mix", "Loop", "Favoritar",
+            "Aleatória", "Volume +", "Volume -", "Pág. anterior", "Pág. seguinte"};
     private static int settingsTab = 0;
-    private int tabX[] = new int[4], tabW[] = new int[4];
+    private int tabX[] = new int[5], tabW[] = new int[5];
     private int sTop, szX, szW;
     private static final String[] CHIPS = {"Todas", "Normais", "Speed Up / Grave"};
 
@@ -471,6 +473,14 @@ public class MusicScreen extends Screen {
         return chipsEnd + 6 + font.width(full) + 14 <= mainX + mainW - 10 ? full : name;
     }
 
+    private String mkName(int i) {
+        try {
+            return InputConstants.Type.KEYSYM.getOrCreate(Config.INSTANCE.key(i)).getDisplayName().getString();
+        } catch (Throwable t) {
+            return "?";
+        }
+    }
+
     private String keyName(int which) {
         if (listening && listenWhich == which) return "Aperte uma tecla...";
         KeyMapping k = which == 1 ? MeuPlayerClient.OPEN_KEY : which == 2 ? MeuPlayerClient.PAUSE_KEY : MeuPlayerClient.NEXT_KEY;
@@ -479,7 +489,7 @@ public class MusicScreen extends Screen {
 
     private void settingsLayout() {
         int tx = mainX + 10;
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 5; i++) {
             tabX[i] = tx;
             tabW[i] = font.width(TABS[i]) + 16;
             tx += tabW[i] + 4;
@@ -506,7 +516,7 @@ public class MusicScreen extends Screen {
 
     private void settingsWidgets() {
         settingsLayout();
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 5; i++) {
             final int fi = i;
             ghost(tabX[i], y0 + 28, tabW[i], 14, () -> {
                 settingsTab = fi;
@@ -560,6 +570,22 @@ public class MusicScreen extends Screen {
                     Config.INSTANCE.save();
                 });
             }
+        } else if (settingsTab == 4) {
+            int colW = (mainW - 20 - 8) / 2;
+            for (int i = 0; i < 11; i++) {
+                final int fi = i;
+                int cx = mainX + 10 + (i % 2) * (colW + 8), cy = sTop + 14 + (i / 2) * 20;
+                ghost(cx + colW - 52, cy, 52, 16, () -> {
+                    listening = !(listening && listenWhich == 100 + fi);
+                    listenWhich = 100 + fi;
+                    if (listening) captureHeld();
+                });
+            }
+            ghost(mainX + 10, sTop + 138, 150, 16, () -> {
+                Config.INSTANCE.mkeys = Config.defaultKeys();
+                Config.INSTANCE.save();
+                rebuildWidgets();
+            });
         } else if (settingsTab == 3) {
             int bw = (mainW - 20 - 3 * 4) / 4;
             for (int i = 0; i < 4; i++) {
@@ -626,6 +652,12 @@ public class MusicScreen extends Screen {
             if (heldAtStart[k]) continue;
             if (k == GLFW.GLFW_KEY_ESCAPE) {
                 listening = false;
+                return;
+            }
+            if (listenWhich >= 100) {
+                Config.INSTANCE.setKey(listenWhich - 100, k);
+                listening = false;
+                rebuildWidgets();
                 return;
             }
             KeyMapping km = listenWhich == 2 ? MeuPlayerClient.PAUSE_KEY : listenWhich == 3 ? MeuPlayerClient.NEXT_KEY : MeuPlayerClient.OPEN_KEY;
@@ -710,9 +742,10 @@ public class MusicScreen extends Screen {
     /** Atalhos do teclado dentro do menu (so quando a busca nao esta ativa). */
     private void pollShortcuts() {
         long win = GLFW.glfwGetCurrentContext();
-        int[] keys = {GLFW.GLFW_KEY_P, GLFW.GLFW_KEY_N, GLFW.GLFW_KEY_B, GLFW.GLFW_KEY_UP, GLFW.GLFW_KEY_DOWN,
-                GLFW.GLFW_KEY_S, GLFW.GLFW_KEY_L, GLFW.GLFW_KEY_F, GLFW.GLFW_KEY_R,
-                GLFW.GLFW_KEY_EQUAL, GLFW.GLFW_KEY_MINUS, GLFW.GLFW_KEY_KP_ADD, GLFW.GLFW_KEY_KP_SUBTRACT};
+        Config cf = Config.INSTANCE;
+        int[] keys = {cf.key(0), cf.key(1), cf.key(2), cf.key(9), cf.key(10),
+                cf.key(3), cf.key(4), cf.key(5), cf.key(6),
+                cf.key(7), cf.key(8), GLFW.GLFW_KEY_KP_ADD, GLFW.GLFW_KEY_KP_SUBTRACT};
         boolean typing = searchBox != null && searchBox.isFocused();
         for (int i = 0; i < keys.length; i++) {
             boolean down = GLFW.glfwGetKey(win, keys[i]) == GLFW.GLFW_PRESS;
@@ -1072,7 +1105,7 @@ public class MusicScreen extends Screen {
         g.drawString(font, Component.literal("Configurações").withStyle(ChatFormatting.BOLD), mainX + 10, y0 + 10, WHITE);
 
         // abas
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 5; i++) {
             boolean on = settingsTab == i;
             boolean hv = inside(mx, my, tabX[i], y0 + 28, tabW[i], 14);
             rfill(g, tabX[i], y0 + 28, tabX[i] + tabW[i], y0 + 42, on ? green() : (hv ? 0xFF3A3A3A : HOVER));
@@ -1146,7 +1179,7 @@ public class MusicScreen extends Screen {
             text(g, "Exemplo:", mainX + 10, sTop + 68, GRAY);
             text(g, "Comedinha ficou bravo 2 Grave Speed Up", mainX + 10, sTop + 82, tc());
             text(g, "Tocando agora - Os Barões da Pisadinha", mainX + 10, sTop + 96, tc());
-        } else {
+        } else if (settingsTab == 3) {
             text(g, "Temporizador para dormir", mainX + 10, sTop, GRAY);
             int bw = (mainW - 20 - 3 * 4) / 4;
             long left = p.getSleepLeftMs();
@@ -1179,9 +1212,21 @@ public class MusicScreen extends Screen {
             pill(g, mx, my, mainX + 10, sTop + 108, 170, "Continuar última música", true);
             long ls = Config.INSTANCE.listenSec;
             text(g, fit("Ouvido: " + (ls / 3600) + "h " + ((ls % 3600) / 60) + "min  •  Tocadas: " + Config.INSTANCE.plays, mainW - 20), mainX + 10, sTop + 130, tc());
-            text(g, "Atalhos no menu", mainX + 10, sTop + 146, GRAY);
-            text(g, fit("P pausa  N próxima  B anterior  S mix  L loop", mainW - 20), mainX + 10, sTop + 158, tc());
-            text(g, fit("F favoritar  R aleatória  +/- volume  setas: página", mainW - 20), mainX + 10, sTop + 170, tc());
+            text(g, "Atalhos do teclado: veja a aba Teclas", mainX + 10, sTop + 148, DIM);
+        } else {
+            text(g, "Atalhos dentro do menu: clique e aperte a tecla", mainX + 10, sTop, GRAY);
+            int colW = (mainW - 20 - 8) / 2;
+            for (int i = 0; i < 11; i++) {
+                int cx = mainX + 10 + (i % 2) * (colW + 8), cy = sTop + 14 + (i / 2) * 20;
+                text(g, fit(KEY_LABELS[i], colW - 58), cx, cy + 4, GRAY);
+                int bx = cx + colW - 52;
+                boolean on = listening && listenWhich == 100 + i;
+                boolean hk = inside(mx, my, bx, cy, 52, 16);
+                rfill(g, bx, cy, bx + 52, cy + 16, on ? green() : (hk ? 0xFF3A3A3A : HOVER));
+                String kn = fit(on ? "..." : mkName(i), 48);
+                text(g, kn, bx + (52 - font.width(kn)) / 2, cy + 4, on ? onAccent() : tc());
+            }
+            pill(g, mx, my, mainX + 10, sTop + 138, 150, "Restaurar teclas padrão", true);
         }
     }
 
