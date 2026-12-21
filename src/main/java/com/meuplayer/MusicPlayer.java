@@ -191,7 +191,7 @@ public class MusicPlayer {
 
     public void setVolume(float v) {
         volume = Math.max(0f, Math.min(1f, v));
-        if (source != 0) AL10.alSourcef(source, AL10.AL_GAIN, volume);
+        applyGain();
     }
 
     public float getVolume() {
@@ -259,7 +259,26 @@ public class MusicPlayer {
         return sleepAt <= 0 ? 0 : Math.max(0, sleepAt - System.currentTimeMillis());
     }
 
+    /**
+     * O Minecraft usa o volume geral do jogo como ganho do "ouvinte" do OpenAL, e isso
+     * abaixava a musica junto. Aqui o ganho da musica compensa esse valor, entao o volume
+     * do mod fica independente do volume do jogo.
+     */
+    private void applyGain() {
+        if (source == 0) return;
+        try {
+            float lg = AL10.alGetListenerf(AL10.AL_GAIN);
+            float t = lg > 0.001f ? volume / lg : volume;
+            t = Math.max(0f, Math.min(t, 8f));
+            AL10.alSourcef(source, AL10.AL_MAX_GAIN, Math.max(1f, t));
+            AL10.alSourcef(source, AL10.AL_GAIN, t);
+            AL10.alGetError(); // limpa qualquer erro (ex.: limite de ganho do driver)
+        } catch (Throwable ignored) {
+        }
+    }
+
     public void tick() {
+        if (source != 0 && !loading) applyGain();
         if (sleepAt > 0 && System.currentTimeMillis() >= sleepAt) {
             sleepAt = 0;
             if (source != 0 && !paused) togglePause();
@@ -362,7 +381,7 @@ public class MusicPlayer {
             AL10.alSourcei(source, AL10.AL_BUFFER, buffer);
             AL10.alSourcei(source, AL10.AL_SOURCE_RELATIVE, AL10.AL_TRUE);
             AL10.alSource3f(source, AL10.AL_POSITION, 0f, 0f, 0f);
-            AL10.alSourcef(source, AL10.AL_GAIN, volume);
+            applyGain();
             AL10.alSourcePlay(source);
             lengthSec = frames / (float) rate;
             loading = false;
