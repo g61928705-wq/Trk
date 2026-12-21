@@ -61,6 +61,7 @@ public class Playlists {
         }
         mergeNewBundled();
         mergeBundled("Se tá triste escuta essas", ".seed3");
+        addMissing("Se tá triste escuta essas", ".seed4");
         if (map.isEmpty()) map.put("Favoritas", new ArrayList<>());
     }
 
@@ -93,6 +94,31 @@ public class Playlists {
             if (b != null && b.containsKey(name) && !map.containsKey(name)) {
                 map.put(name, new ArrayList<>(b.get(name)));
                 save();
+            }
+            Files.writeString(marker, "ok");
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Musicas novas de uma playlist que vem no mod entram uma unica vez na playlist de quem ja tinha. */
+    private void addMissing(String name, String markerExt) {
+        if (file == null) return;
+        Path marker = file.resolveSibling(file.getFileName() + markerExt);
+        if (Files.exists(marker)) return;
+        try (Reader r = new java.io.InputStreamReader(
+                Playlists.class.getResourceAsStream("/assets/meuplayer/playlists.json"), StandardCharsets.UTF_8)) {
+            Map<String, List<String>> b = GSON.fromJson(r, new TypeToken<LinkedHashMap<String, List<String>>>() {
+            }.getType());
+            List<String> mine = map.get(name);
+            if (b != null && b.containsKey(name) && mine != null) {
+                boolean ch = false;
+                for (String f : b.get(name)) {
+                    if (!mine.contains(f)) {
+                        mine.add(f);
+                        ch = true;
+                    }
+                }
+                if (ch) save();
             }
             Files.writeString(marker, "ok");
         } catch (Exception ignored) {
