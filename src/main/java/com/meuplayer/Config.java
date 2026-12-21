@@ -22,9 +22,16 @@ public class Config {
     public static final String[] ACCENT_NAMES = {
             "Verde", "Azul", "Roxo", "Vermelho", "Laranja", "Rosa", "Amarelo", "Ciano", "Branco"
     };
+    public static final int[] TEXT_COLORS = {
+            0xFFFFFFFF, 0xFFFFE066, 0xFF67E8F9, 0xFFF9A8D4, 0xFF86EFAC, 0xFFFDBA74
+    };
     public static final int BG_COUNT = 13;
 
     public int accent = 0;
+    public int size = 1;       // tamanho do menu: 0 pequeno, 1 medio, 2 grande
+    public int textColor = 0;  // cor das letras (indice em TEXT_COLORS)
+    public boolean bold = false;
+    public int sort = 0;       // 0 = A-Z, 1 = Z-A, 2 = ordem original da playlist
     public int bg = 0; // -1 = fundo padrao desenhado; 0..12 = imagens
 
     private Path file;
@@ -37,12 +44,19 @@ public class Config {
                 if (c != null) {
                     accent = c.accent;
                     bg = c.bg;
+                    size = c.size;
+                    textColor = c.textColor;
+                    bold = c.bold;
+                    sort = c.sort;
                 }
             } catch (Exception ignored) {
             }
         }
         if (accent < 0 || accent >= ACCENTS.length) accent = 0;
         if (bg < -1 || bg >= BG_COUNT) bg = 0;
+        if (size < 0 || size > 2) size = 1;
+        if (textColor < 0 || textColor >= TEXT_COLORS.length) textColor = 0;
+        if (sort < 0 || sort > 2) sort = 0;
     }
 
     /** Preferencias da conta logada (se tiver) valem mais que as gerais. */
