@@ -486,6 +486,10 @@ public class MusicScreen extends Screen {
                     rebuildWidgets();
                 });
             }
+            ghost(mainX + 10, sTop + 84, 160, 16, () -> {
+                Config.INSTANCE.welcome = !Config.INSTANCE.welcome;
+                Config.INSTANCE.save();
+            });
             ghost(mainX + mainW - 112, sAccY, 102, 16, () -> {
                 Accounts.INSTANCE.logout();
                 settings = false;
@@ -623,6 +627,58 @@ public class MusicScreen extends Screen {
     // ---------------------------------------------------------------- visual (capas, cantos, brilho)
 
     private final long openAt = System.currentTimeMillis();
+    private static final int INTRO_MS = 2400;
+
+    private static int withAlpha(int rgb, float a) {
+        int al = Math.max(0, Math.min(255, (int) (a * 255)));
+        return (al << 24) | (rgb & 0x00FFFFFF);
+    }
+
+    /** Tela de boas-vindas que aparece quando a tecla de abrir o menu e apertada. */
+    private void drawIntro(GuiGraphics g, long dt) {
+        float out = dt < 1700 ? 1f : 1f - Math.min(1f, (dt - 1700) / 700f);
+        int cx = x0 + pw / 2, cy = y0 + ph / 2;
+        // fundo escuro cobrindo o painel
+        g.fill(x0 - 4, y0 - 4, x0 + pw + 4, y0 + ph + 4, withAlpha(0x0A0A0A, 0.97f * out));
+        g.fillGradient(x0, cy - 70, x0 + pw, cy + 10, withAlpha(green(), 0.0f), withAlpha(green(), 0.22f * out));
+        g.fillGradient(x0, cy + 10, x0 + pw, cy + 70, withAlpha(green(), 0.22f * out), withAlpha(green(), 0.0f));
+
+        float ta = Math.min(1f, Math.max(0f, (dt - 250) / 450f)) * out;
+        float rise = (1f - Math.min(1f, Math.max(0f, (dt - 250) / 450f))) * 8f;
+
+        // logo
+        int ly = cy - 52 - (int) rise;
+        if (ta > 0.03f) {
+            rfill(g, cx - 14, ly, cx + 14, ly + 28, withAlpha(green(), ta));
+            long tm = System.currentTimeMillis();
+            for (int b = 0; b < 4; b++) {
+                int bh = 5 + (int) (Math.abs(Math.sin(tm / 190.0 + b * 1.4)) * 13);
+                g.fill(cx - 9 + b * 5, ly + 23 - bh, cx - 6 + b * 5, ly + 23, withAlpha(onAccent(), ta));
+            }
+        }
+        // titulo
+        String t = "Bem-vindo, meu nobre";
+        int tw = (int) (font.width(t) * 1.08f);
+        if (ta > 0.05f) {
+            g.drawString(font, Component.literal(t).withStyle(ChatFormatting.BOLD),
+                    cx - tw / 2, cy - 14 - (int) rise, withAlpha(tc(), ta));
+        }
+        // linha que cresce
+        float la = Math.min(1f, Math.max(0f, (dt - 450) / 650f));
+        int lw = (int) (tw * la);
+        g.fill(cx - lw / 2, cy + 2, cx + lw / 2, cy + 4, withAlpha(green(), out));
+        // subtitulos
+        float sa = Math.min(1f, Math.max(0f, (dt - 800) / 450f)) * out;
+        if (sa > 0.05f) {
+            String s1 = "Spotify do Trk";
+            g.drawString(font, s1, cx - font.width(s1) / 2, cy + 12, withAlpha(0xA8A8A8, sa));
+            String who = Accounts.INSTANCE.currentName();
+            if (who != null) {
+                String s2 = "@" + who;
+                g.drawString(font, s2, cx - font.width(s2) / 2, cy + 24, withAlpha(green(), sa));
+            }
+        }
+    }
 
     /** Retangulo com cantinhos cortados (visual arredondado). */
     private static void rfill(GuiGraphics g, int x, int y, int x2, int y2, int c) {
@@ -720,9 +776,12 @@ public class MusicScreen extends Screen {
         g.fill(x0, y0 + 3, x0 + 1, y0 + ph, bc);
         g.fill(x0 + pw - 1, y0 + 3, x0 + pw, y0 + ph, bc);
         g.fill(x0, y0 + ph - 1, x0 + pw, y0 + ph, bc);
-        // abre com um fade suave
         long dt = System.currentTimeMillis() - openAt;
-        if (dt < 260) g.fill(x0 - 4, y0 - 4, x0 + pw + 4, y0 + ph + 4, ((int) (255 * (1 - dt / 260.0)) & 255) << 24);
+        if (Config.INSTANCE.welcome) {
+            if (dt < INTRO_MS) drawIntro(g, dt);
+        } else if (dt < 260) {
+            g.fill(x0 - 4, y0 - 4, x0 + pw + 4, y0 + ph + 4, ((int) (255 * (1 - dt / 260.0)) & 255) << 24);
+        }
     }
 
     // ---------------------------------------------------------------- imagem de fundo
@@ -868,6 +927,10 @@ public class MusicScreen extends Screen {
                 rfill(g, x, sTop + 60, x + szW, sTop + 76, on ? green() : (hv ? 0xFF3A3A3A : HOVER));
                 g.drawString(font, SIZES[i], x + (szW - font.width(SIZES[i])) / 2, sTop + 64, on ? onAccent() : WHITE);
             }
+            boolean hw = inside(mx, my, mainX + 10, sTop + 84, 160, 16);
+            rfill(g, mainX + 10, sTop + 84, mainX + 170, sTop + 100, hw ? 0xFF404040 : HOVER);
+            String wl = "Boas-vindas: " + (Config.INSTANCE.welcome ? "ligada" : "desligada");
+            g.drawString(font, wl, mainX + 10 + (160 - font.width(wl)) / 2, sTop + 88, Config.INSTANCE.welcome ? green() : WHITE);
             String u = Accounts.INSTANCE.currentName();
             String acc = u == null ? "Conta: convidado" : "Conta: @" + u;
             text(g, font.plainSubstrByWidth(acc, mainW - 130), mainX + 10, sAccY + 4, GRAY);

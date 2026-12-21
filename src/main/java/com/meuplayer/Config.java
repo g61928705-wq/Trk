@@ -31,6 +31,7 @@ public class Config {
     public int size = 1;       // tamanho do menu: 0 pequeno, 1 medio, 2 grande
     public int textColor = 0;  // cor das letras (indice em TEXT_COLORS)
     public boolean bold = false;
+    public boolean welcome = true; // tela "Bem-vindo, meu nobre" ao abrir o menu
     public int sort = 0;       // 0 = A-Z, 1 = Z-A, 2 = ordem original da playlist
     public int bg = 0; // -1 = fundo padrao desenhado; 0..12 = imagens
 
@@ -47,6 +48,7 @@ public class Config {
                     size = c.size;
                     textColor = c.textColor;
                     bold = c.bold;
+                    welcome = c.welcome;
                     sort = c.sort;
                 }
             } catch (Exception ignored) {
