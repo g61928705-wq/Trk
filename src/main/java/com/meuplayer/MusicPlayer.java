@@ -243,7 +243,27 @@ public class MusicPlayer {
     }
 
     /** Chamado todo tick: passa pra proxima musica quando a atual termina. */
+    private long sleepAt = 0;
+    private int sleepMin = 0;
+
+    public void setSleepMinutes(int m) {
+        sleepMin = m;
+        sleepAt = m <= 0 ? 0 : System.currentTimeMillis() + m * 60_000L;
+    }
+
+    public int getSleepMinutes() {
+        return sleepAt > 0 ? sleepMin : 0;
+    }
+
+    public long getSleepLeftMs() {
+        return sleepAt <= 0 ? 0 : Math.max(0, sleepAt - System.currentTimeMillis());
+    }
+
     public void tick() {
+        if (sleepAt > 0 && System.currentTimeMillis() >= sleepAt) {
+            sleepAt = 0;
+            if (source != 0 && !paused) togglePause();
+        }
         if (source == 0 || paused || loading) return;
         if (AL10.alGetSourcei(source, AL10.AL_SOURCE_STATE) == AL10.AL_STOPPED) {
             if (repeat) {

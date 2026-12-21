@@ -50,6 +50,15 @@ public class MusicScreen extends Screen {
     private static String query = "";             // texto da busca
     private static boolean refocusSearch = false;
     private boolean pendingRebuild = false;
+    private final float[] rowHov = new float[64];
+    private long lastFrame = System.currentTimeMillis();
+    private float frameDt = 0.016f;
+    private boolean mouseDown = false;
+    private int flashIdx = -1;
+    private long flashAt = 0;
+    private static long listAt = 0;
+    private static String lastSig = "";
+    private final boolean[] kHeld = new boolean[5];
     private EditBox searchBox;
     private static int filter = 0;                 // 0 = tudo, 1 = normais, 2 = speed up / grave
     private static boolean regMode = false;        // tela de login: false = entrar, true = criar conta
@@ -77,10 +86,11 @@ public class MusicScreen extends Screen {
     private final int[] chipX = new int[3], chipW = new int[3];
     private int sortX, sortW;
     private static final String[] SORTS = {"A-Z", "Z-A", "Original"};
+    private static final int[] SLEEP_MINS = {0, 15, 30, 60};
     private static final String[] SIZES = {"Pequeno", "Médio", "Grande"};
-    private static final String[] TABS = {"Geral", "Visual", "Letras"};
+    private static final String[] TABS = {"Geral", "Visual", "Letras", "Extras"};
     private static int settingsTab = 0;
-    private int tabX[] = new int[3], tabW[] = new int[3];
+    private int tabX[] = new int[4], tabW[] = new int[4];
     private int sTop, szX, szW;
     private static final String[] CHIPS = {"Todas", "Normais", "Speed Up / Grave"};
 
@@ -164,6 +174,11 @@ public class MusicScreen extends Screen {
         listTop = y0 + 82;
         perPage = Math.max(1, (by - 16 - listTop) / ROW_H);
 
+        String sig = selName + "|" + filter + "|" + Config.INSTANCE.sort + "|" + page + "|" + settings;
+        if (!sig.equals(lastSig)) {
+            lastSig = sig;
+            listAt = System.currentTimeMillis();
+        }
         names = pl.names();
         spedFiles = new HashSet<>(pl.songs("Speed Up e Grave"));
         spedCache.clear();
@@ -456,7 +471,7 @@ public class MusicScreen extends Screen {
 
     private void settingsLayout() {
         int tx = mainX + 10;
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 4; i++) {
             tabX[i] = tx;
             tabW[i] = font.width(TABS[i]) + 16;
             tx += tabW[i] + 4;
@@ -483,7 +498,7 @@ public class MusicScreen extends Screen {
 
     private void settingsWidgets() {
         settingsLayout();
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 4; i++) {
             final int fi = i;
             ghost(tabX[i], y0 + 28, tabW[i], 14, () -> {
                 settingsTab = fi;
@@ -537,6 +552,21 @@ public class MusicScreen extends Screen {
                     Config.INSTANCE.save();
                 });
             }
+        } else if (settingsTab == 3) {
+            int bw = (mainW - 20 - 3 * 4) / 4;
+            for (int i = 0; i < 4; i++) {
+                final int mins = SLEEP_MINS[i];
+                ghost(mainX + 10 + i * (bw + 4), sTop + 12, bw, 16, () -> p.setSleepMinutes(mins));
+            }
+            ghost(mainX + 10, sTop + 52, 170, 16, () -> {
+                p.setShuffle(true);
+                if (!p.getTracks().isEmpty()) {
+                    List<Path> all = new ArrayList<>(p.getTracks());
+                    p.playQueue(all, new java.util.Random().nextInt(all.size()));
+                }
+                settings = false;
+                rebuildWidgets();
+            });
         } else {
             for (int i = 0; i < Config.TEXT_COLORS.length; i++) {
                 final int fi = i;
@@ -642,7 +672,39 @@ public class MusicScreen extends Screen {
         super.removed();
     }
 
+    private static int mix(int a, int b, float t) {
+        t = Math.max(0f, Math.min(1f, t));
+        int r = 0;
+        for (int sh = 24; sh >= 0; sh -= 8) {
+            int ca = (a >> sh) & 255, cb = (b >> sh) & 255;
+            r |= ((int) (ca + (cb - ca) * t)) << sh;
+        }
+        return r;
+    }
+
+    /** Atalhos do teclado dentro do menu (so quando a busca nao esta ativa). */
+    private void pollShortcuts() {
+        long win = GLFW.glfwGetCurrentContext();
+        int[] keys = {GLFW.GLFW_KEY_P, GLFW.GLFW_KEY_N, GLFW.GLFW_KEY_B, GLFW.GLFW_KEY_UP, GLFW.GLFW_KEY_DOWN};
+        boolean typing = searchBox != null && searchBox.isFocused();
+        for (int i = 0; i < keys.length; i++) {
+            boolean down = GLFW.glfwGetKey(win, keys[i]) == GLFW.GLFW_PRESS;
+            boolean edge = down && !kHeld[i];
+            kHeld[i] = down;
+            if (!edge || typing) continue;
+            switch (i) {
+                case 0 -> { if (p.isActive()) p.togglePause(); else playFrom(0); }
+                case 1 -> p.next();
+                case 2 -> p.previous();
+                case 3 -> { if (page > 0) { page--; rebuildWidgets(); } }
+                default -> { if (page < maxPage) { page++; rebuildWidgets(); } }
+            }
+        }
+    }
+
     private void playFrom(int idx) {
+        flashIdx = idx;
+        flashAt = System.currentTimeMillis();
         if (songs.isEmpty()) return;
         p.playQueue(songs, idx);
     }
@@ -790,7 +852,12 @@ public class MusicScreen extends Screen {
             rebuildWidgets();
         }
         super.render(g, mx, my, delta); // desenha o fundo; os botoes ficam cobertos abaixo
+        long nowMs = System.currentTimeMillis();
+        frameDt = Math.min(0.1f, (nowMs - lastFrame) / 1000f);
+        lastFrame = nowMs;
+        mouseDown = GLFW.glfwGetMouseButton(GLFW.glfwGetCurrentContext(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
         if (listening) pollKey();
+        else if (!Accounts.INSTANCE.needsAuth() && !settings) pollShortcuts();
         boolean auth = Accounts.INSTANCE.needsAuth();
         if (auth) pollEnter();
 
@@ -954,7 +1021,7 @@ public class MusicScreen extends Screen {
         g.drawString(font, Component.literal("Configurações").withStyle(ChatFormatting.BOLD), mainX + 10, y0 + 10, WHITE);
 
         // abas
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 4; i++) {
             boolean on = settingsTab == i;
             boolean hv = inside(mx, my, tabX[i], y0 + 28, tabW[i], 14);
             rfill(g, tabX[i], y0 + 28, tabX[i] + tabW[i], y0 + 42, on ? green() : (hv ? 0xFF3A3A3A : HOVER));
@@ -1014,7 +1081,7 @@ public class MusicScreen extends Screen {
                     Compat.drawImage(g, "textures/gui/bg" + bgv + ".png", x, y, sThW, sThH);
                 }
             }
-        } else {
+        } else if (settingsTab == 2) {
             text(g, "Cor das letras", mainX + 10, sTop, GRAY);
             for (int i = 0; i < Config.TEXT_COLORS.length; i++) {
                 int x = sSwX + i * (SW + SW_GAP);
@@ -1028,6 +1095,29 @@ public class MusicScreen extends Screen {
             text(g, "Exemplo:", mainX + 10, sTop + 68, GRAY);
             text(g, "Comedinha ficou bravo 2 Grave Speed Up", mainX + 10, sTop + 82, tc());
             text(g, "Tocando agora - Os Barões da Pisadinha", mainX + 10, sTop + 96, tc());
+        } else {
+            text(g, "Temporizador para dormir", mainX + 10, sTop, GRAY);
+            int bw = (mainW - 20 - 3 * 4) / 4;
+            long left = p.getSleepLeftMs();
+            for (int i = 0; i < 4; i++) {
+                int bx = mainX + 10 + i * (bw + 4);
+                boolean on = i == 0 ? left <= 0 : p.getSleepMinutes() == SLEEP_MINS[i];
+                boolean hv = inside(mx, my, bx, sTop + 12, bw, 16);
+                rfill(g, bx, sTop + 12, bx + bw, sTop + 28, on ? green() : (hv ? 0xFF3A3A3A : HOVER));
+                String lb = i == 0 ? "Desligado" : SLEEP_MINS[i] + " min";
+                g.drawString(font, fit(lb, bw - 4), bx + (bw - Math.min(font.width(lb), bw - 4)) / 2, sTop + 16, on ? onAccent() : WHITE);
+            }
+            if (left > 0) {
+                long sec = left / 1000;
+                text(g, "A música pausa em " + (sec / 60) + ":" + String.format("%02d", sec % 60), mainX + 10, sTop + 34, green());
+            }
+            boolean hr = inside(mx, my, mainX + 10, sTop + 52, 170, 16);
+            rfill(g, mainX + 10, sTop + 52, mainX + 180, sTop + 68, hr ? 0xFF404040 : HOVER);
+            String rl = "Tocar uma aleatória";
+            g.drawString(font, rl, mainX + 10 + (170 - font.width(rl)) / 2, sTop + 56, green());
+            text(g, "Atalhos no menu", mainX + 10, sTop + 82, GRAY);
+            text(g, "P pausa/continua   N próxima   B anterior", mainX + 10, sTop + 94, tc());
+            text(g, "Setas cima/baixo: mudar de página", mainX + 10, sTop + 106, tc());
         }
     }
 
@@ -1131,15 +1221,27 @@ public class MusicScreen extends Screen {
             if (idx >= songs.size()) break;
             Path song = songs.get(idx);
             boolean playing = now != null && now.equals(song) && (p.isActive() || p.isLoading());
-            int rx = mainX + 8;
+            float prog = Math.max(0f, Math.min(1f, (System.currentTimeMillis() - listAt - i * 26L) / 220f));
+            if (prog <= 0f) continue;
+            int off = (int) ((1f - (1f - (1f - prog) * (1f - prog) * (1f - prog))) * 14f);
+            int rx = mainX + 8 + off;
             int ry = listTop + i * ROW_H;
-            int rw = mainW - 16;
+            int rw = mainW - 16 - off;
             int rh = ROW_H - 2;
-            boolean hov = inside(mx, my, rx, ry, rw, rh);
-            int rowBg = hov ? 0xE03A3A3A : playing ? (green() & 0x00FFFFFF) | 0x40000000 : 0x78000000;
+            boolean hov = inside(mx, my, mainX + 8, ry, mainW - 16, rh);
+            if (i < rowHov.length) rowHov[i] += ((hov ? 1f : 0f) - rowHov[i]) * Math.min(1f, frameDt * 14f);
+            float hv = i < rowHov.length ? rowHov[i] : (hov ? 1f : 0f);
+            boolean pressed = hov && mouseDown;
+            int baseBg = playing ? (green() & 0x00FFFFFF) | 0x40000000 : 0x78000000;
+            int rowBg = pressed ? 0xF0202020 : mix(baseBg, 0xE03A3A3A, hv);
             rfill(g, rx, ry, rx + rw, ry + rh, rowBg);
+            long fage = System.currentTimeMillis() - flashAt;
+            if (idx == flashIdx && fage < 450) {
+                int fa = (int) (0x70 * (1f - fage / 450f));
+                rfill(g, rx, ry, rx + rw, ry + rh, (green() & 0x00FFFFFF) | (fa << 24));
+            }
             if (playing) g.fill(rx, ry + 2, rx + 3, ry + rh - 2, green());
-            else if (hov) g.fill(rx, ry + 2, rx + 2, ry + rh - 2, 0xAAFFFFFF);
+            else if (hv > 0.02f) g.fill(rx, ry + 2, rx + 2 + (int) (hv * 2), ry + rh - 2, ((int) (hv * 0xAA) << 24) | 0xFFFFFF);
 
             int ty = ry + (rh - 8) / 2;
             String n = song.getFileName().toString();
