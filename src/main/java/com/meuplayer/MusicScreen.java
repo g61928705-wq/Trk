@@ -574,6 +574,7 @@ public class MusicScreen extends Screen {
         } else {
             Map<String, Path> byName = new HashMap<>();
             for (Path t : p.getTracks()) byName.put(t.getFileName().toString(), t);
+            for (Path t : p.getExclusiveTracks()) byName.put(t.getFileName().toString(), t);
             base = new ArrayList<>();
             for (String f : pl.songs(selName)) {
                 Path t = byName.get(f);

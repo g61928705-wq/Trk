@@ -55,7 +55,8 @@ public class MusicPlayer {
         return folder;
     }
 
-    private List<Path> bundledCache = null; // o conteudo do .jar nao muda: lista so uma vez
+    private List<Path> bundledCache = null;
+    private List<Path> exclusiveCache = null; // musicas exclusivas de playlists (nao aparecem em "Todas") // o conteudo do .jar nao muda: lista so uma vez
 
     public void refresh() {
         tracks.clear();
@@ -78,6 +79,24 @@ public class MusicPlayer {
                 error = String.valueOf(e.getMessage());
             }
         }
+        if (exclusiveCache == null) {
+            List<Path> found = new ArrayList<>();
+            try {
+                java.util.Optional<Path> ex = net.fabricmc.loader.api.FabricLoader.getInstance()
+                        .getModContainer("meuplayer")
+                        .flatMap(c -> c.findPath("assets/meuplayer/triste"));
+                if (ex.isPresent()) {
+                    try (Stream<Path> s = Files.list(ex.get())) {
+                        s.filter(p -> p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".ogg"))
+                                .sorted(Comparator.comparing(p -> p.getFileName().toString().toLowerCase(Locale.ROOT)))
+                                .forEach(found::add);
+                    }
+                }
+                exclusiveCache = found;
+            } catch (Exception e) {
+                error = String.valueOf(e.getMessage());
+            }
+        }
         if (bundledCache != null) {
             for (Path p : bundledCache) if (seen.add(p.getFileName().toString())) tracks.add(p);
         }
@@ -93,6 +112,11 @@ public class MusicPlayer {
             }
         }
         tracks.sort(Comparator.comparing(p -> p.getFileName().toString().toLowerCase(Locale.ROOT)));
+    }
+
+    /** Musicas que so existem dentro de uma playlist especifica (nao entram em "Todas as musicas"). */
+    public List<Path> getExclusiveTracks() {
+        return exclusiveCache == null ? new ArrayList<>() : exclusiveCache;
     }
 
     public List<Path> getTracks() {
