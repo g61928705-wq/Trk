@@ -129,7 +129,7 @@ public class MusicScreen extends Screen {
     }
 
     public MusicScreen() {
-        super(Component.literal("Spotify do Trk"));
+        super(Component.literal("Mod Música"));
         p.refresh();
     }
 
@@ -412,7 +412,7 @@ public class MusicScreen extends Screen {
         g.fill(aX - 16, top, aX + aW + 16, bot, 0xE6101010);
         g.fill(aX - 16, top, aX + aW + 16, top + 2, green());
 
-        String title = "Spotify do Trk";
+        String title = "Mod Música";
         g.drawString(font, Component.literal(title).withStyle(ChatFormatting.BOLD),
                 x0 + (pw - font.width(title)) / 2 - 1, aBase, green());
         String sub = regMode ? "Crie sua conta" : "Entre na sua conta";
@@ -718,7 +718,7 @@ public class MusicScreen extends Screen {
         // subtitulos
         float sa = Math.min(1f, Math.max(0f, (dt - 800) / 450f)) * out;
         if (sa > 0.05f) {
-            String s1 = "Spotify do Trk";
+            String s1 = "Mod Música";
             g.drawString(font, s1, cx - font.width(s1) / 2, cy + 12, withAlpha(0xA8A8A8, sa));
             String who = Accounts.INSTANCE.currentName();
             if (who != null) {
@@ -891,7 +891,7 @@ public class MusicScreen extends Screen {
         g.fill(x0 + 15, y0 + 11, x0 + 16, y0 + 17, onAccent());
         g.fill(x0 + 17, y0 + 14, x0 + 18, y0 + 17, onAccent());
         g.fill(x0 + 19, y0 + 12, x0 + 20, y0 + 17, onAccent());
-        g.drawString(font, Component.literal("Spotify do Trk").withStyle(ChatFormatting.BOLD), x0 + 27, y0 + 10, green());
+        g.drawString(font, Component.literal("Mod Música").withStyle(ChatFormatting.BOLD), x0 + 27, y0 + 10, green());
 
         String who = Accounts.INSTANCE.currentName();
         String ini = who == null ? "?" : who.substring(0, 1).toUpperCase();
