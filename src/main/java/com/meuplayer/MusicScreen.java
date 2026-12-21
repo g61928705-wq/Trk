@@ -59,6 +59,8 @@ public class MusicScreen extends Screen {
     private static long listAt = 0;
     private static String lastSig = "";
     private final boolean[] kHeld = new boolean[13];
+    private boolean spaceHeld = false;
+    private String prevQuery = "";
     private EditBox searchBox;
     private static int filter = 0;                 // 0 = tudo, 1 = normais, 2 = speed up / grave
     private static boolean regMode = false;        // tela de login: false = entrar, true = criar conta
@@ -197,7 +199,7 @@ public class MusicScreen extends Screen {
 
         // ---- barra lateral
         int entries = 1 + names.size();
-        int maxSide = Math.max(1, (by - 70 - (y0 + 34)) / SIDE_ROW);
+        int maxSide = Math.max(1, (by - 92 - (y0 + 34)) / SIDE_ROW);
         for (int i = 0; i < Math.min(entries, maxSide); i++) {
             final String nm = i == 0 ? null : names.get(i - 1);
             ghost(x0, y0 + 34 + i * SIDE_ROW, SIDE_W, SIDE_ROW, () -> {
@@ -215,6 +217,19 @@ public class MusicScreen extends Screen {
             page = 0;
             rebuildWidgets();
         });
+        ghost(x0, by - 88, SIDE_W, 20, () -> {
+            List<String> back = pl.restore();
+            if (back.isEmpty()) {
+                setStatus("Nenhuma playlist para restaurar", true);
+            } else {
+                settings = false;
+                listening = false;
+                selName = back.get(0);
+                page = 0;
+                setStatus("Restaurada: " + String.join(", ", back), false);
+            }
+            rebuildWidgets();
+        });
         ghost(x0, by - 66, SIDE_W, 20, () -> {
             settings = true;
             listening = false;
@@ -223,6 +238,7 @@ public class MusicScreen extends Screen {
         if (selName != null && !settings) {
             ghost(x0, by - 44, SIDE_W, 20, () -> {
                 pl.delete(selName);
+                setStatus("Playlist apagada. Use \"Restaurar apagadas\" para trazer de volta", false);
                 selName = null;
                 page = 0;
                 rebuildWidgets();
@@ -292,6 +308,7 @@ public class MusicScreen extends Screen {
         addWidget(searchBox);
         if (refocusSearch) {
             setFocused(searchBox);
+            searchBox.setFocused(true);
             refocusSearch = false;
         }
 
@@ -739,6 +756,28 @@ public class MusicScreen extends Screen {
         return r;
     }
 
+    /**
+     * Reforco da busca: se a tecla de espaco foi apertada com a busca ativa e o jogo nao
+     * entregou o caractere, o espaco e inserido aqui.
+     */
+    private void pollSpace() {
+        boolean down = GLFW.glfwGetKey(GLFW.glfwGetCurrentContext(), GLFW.GLFW_KEY_SPACE) == GLFW.GLFW_PRESS;
+        boolean edge = down && !spaceHeld;
+        spaceHeld = down;
+        boolean arrived = query.length() > prevQuery.length() && query.endsWith(" ");
+        if (edge && !arrived && searchBox != null && searchBox.isFocused()) {
+            String nq = query + " ";
+            searchBox.setValue(nq);
+            if (!query.equals(nq)) {
+                query = nq;
+                page = 0;
+                refocusSearch = true;
+                pendingRebuild = true;
+            }
+        }
+        prevQuery = query;
+    }
+
     /** Atalhos do teclado dentro do menu (so quando a busca nao esta ativa). */
     private void pollShortcuts() {
         long win = GLFW.glfwGetCurrentContext();
@@ -942,6 +981,7 @@ public class MusicScreen extends Screen {
         mouseDown = GLFW.glfwGetMouseButton(GLFW.glfwGetCurrentContext(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
         if (listening) pollKey();
         else if (!Accounts.INSTANCE.needsAuth() && !settings) pollShortcuts();
+        if (!Accounts.INSTANCE.needsAuth() && !settings) pollSpace();
         boolean auth = Accounts.INSTANCE.needsAuth();
         if (auth) pollEnter();
 
@@ -1053,7 +1093,7 @@ public class MusicScreen extends Screen {
         g.fill(x0 + 10, y0 + 33, x0 + SIDE_W - 10, y0 + 34, 0x22FFFFFF);
 
         int entries = 1 + names.size();
-        int maxSide = Math.max(1, (by - 70 - (y0 + 34)) / SIDE_ROW);
+        int maxSide = Math.max(1, (by - 92 - (y0 + 34)) / SIDE_ROW);
         for (int i = 0; i < Math.min(entries, maxSide); i++) {
             String nm = i == 0 ? null : names.get(i - 1);
             boolean sel = !settings && ((nm == null && selName == null) || (nm != null && nm.equals(selName)));
@@ -1081,6 +1121,12 @@ public class MusicScreen extends Screen {
         boolean hovNew = inside(mx, my, x0, by - 22, SIDE_W, 20);
         rfill(g, x0 + 8, by - 20, x0 + SIDE_W - 8, by - 4, hovNew ? (green() & 0x00FFFFFF) | 0x55000000 : (green() & 0x00FFFFFF) | 0x22000000);
         text(g, "+ Nova playlist", x0 + 14, by - 16, hovNew ? greenHi() : green());
+
+        boolean hovRes = inside(mx, my, x0, by - 88, SIDE_W, 20);
+        if (hovRes) g.fill(x0, by - 88, x0 + SIDE_W, by - 68, 0x30FFFFFF);
+        rfill(g, x0 + 10, by - 83, x0 + 20, by - 73, 0xFF3A3A3A);
+        g.fill(x0 + 13, by - 80, x0 + 17, by - 76, green());
+        text(g, "Restaurar apagadas", x0 + 26, by - 82, hovRes ? tc() : GRAY);
 
         boolean hovSet = inside(mx, my, x0, by - 66, SIDE_W, 20);
         if (settings) {

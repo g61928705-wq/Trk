@@ -21,8 +21,66 @@ public class Playlists {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     private final Map<String, List<String>> map = new LinkedHashMap<>();
+    private final Map<String, List<String>> trash = new LinkedHashMap<>();
     private Path file;
     private Path folder;
+
+    private Path trashFile() {
+        return file == null ? null : file.resolveSibling(file.getFileName() + ".lixeira");
+    }
+
+    private void loadTrash() {
+        trash.clear();
+        Path tf = trashFile();
+        if (tf == null || !Files.exists(tf)) return;
+        try (Reader r = Files.newBufferedReader(tf, StandardCharsets.UTF_8)) {
+            Map<String, List<String>> m = GSON.fromJson(r, new TypeToken<LinkedHashMap<String, List<String>>>() {
+            }.getType());
+            if (m != null) trash.putAll(m);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void saveTrash() {
+        Path tf = trashFile();
+        if (tf == null) return;
+        try (Writer w = Files.newBufferedWriter(tf, StandardCharsets.UTF_8)) {
+            GSON.toJson(trash, w);
+        } catch (IOException ignored) {
+        }
+    }
+
+    /**
+     * Traz de volta as playlists apagadas (guardadas na lixeira) e tambem as que vem no mod
+     * e estao faltando (ex: "Pra lembrar dela"). Devolve os nomes restaurados.
+     */
+    public List<String> restore() {
+        List<String> out = new ArrayList<>();
+        for (Map.Entry<String, List<String>> e : new ArrayList<>(trash.entrySet())) {
+            if (!map.containsKey(e.getKey())) {
+                map.put(e.getKey(), new ArrayList<>(e.getValue()));
+                out.add(e.getKey());
+            }
+        }
+        trash.clear();
+        saveTrash();
+        try (Reader r = new java.io.InputStreamReader(
+                Playlists.class.getResourceAsStream("/assets/meuplayer/playlists.json"), StandardCharsets.UTF_8)) {
+            Map<String, List<String>> b = GSON.fromJson(r, new TypeToken<LinkedHashMap<String, List<String>>>() {
+            }.getType());
+            if (b != null) {
+                for (Map.Entry<String, List<String>> e : b.entrySet()) {
+                    if (!map.containsKey(e.getKey())) {
+                        map.put(e.getKey(), new ArrayList<>(e.getValue()));
+                        out.add(e.getKey());
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        if (!out.isEmpty()) save();
+        return out;
+    }
 
     public void load(Path folder) {
         this.folder = folder;
@@ -59,6 +117,7 @@ public class Playlists {
             } catch (Exception ignored) {
             }
         }
+        loadTrash();
         mergeNewBundled();
         mergeBundled("Se tá triste escuta essas", ".seed3");
         addMissing("Se tá triste escuta essas", ".seed4");
@@ -165,6 +224,11 @@ public class Playlists {
     }
 
     public void delete(String name) {
-        if (map.remove(name) != null) save();
+        List<String> old = map.remove(name);
+        if (old != null) {
+            trash.put(name, old); // vai para a lixeira: da para restaurar depois
+            saveTrash();
+            save();
+        }
     }
 }
