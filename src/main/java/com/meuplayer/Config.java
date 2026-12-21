@@ -25,7 +25,7 @@ public class Config {
     public static final int[] TEXT_COLORS = {
             0xFFFFFFFF, 0xFFFFE066, 0xFF67E8F9, 0xFFF9A8D4, 0xFF86EFAC, 0xFFFDBA74
     };
-    public static final int BG_COUNT = 13;
+    public static final int BG_COUNT = 28;
 
     public int accent = 0;
     public int size = 1;       // tamanho do menu: 0 pequeno, 1 medio, 2 grande
