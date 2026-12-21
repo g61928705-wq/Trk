@@ -75,7 +75,10 @@ public class MusicScreen extends Screen {
 
     private boolean settings = false;
     private boolean listening = false;
+    private int listenWhich = 1; // 1 = tecla de abrir, 2 = tecla de pausar
     private final boolean[] heldAtStart = new boolean[GLFW.GLFW_KEY_LAST + 1];
+    private static final String LBL_OPEN = "Tecla para abrir o menu:";
+    private static final String LBL_PAUSE = "Tecla para pausar a música:";
     private int sKeyX, sKeyY, sKeyW, sSwX, sSwY, sThX, sThY, sThW, sThH;
     private static final int SW = 14, SW_GAP = 5, TH_GAP = 4;
 
@@ -382,18 +385,18 @@ public class MusicScreen extends Screen {
         g.drawString(font, font.plainSubstrByWidth(note, pw - 20), x0 + (pw - font.width(note)) / 2, y0 + ph - 12, DIM);
     }
 
-    private String keyName() {
-        if (listening) return "Aperte uma tecla...";
-        KeyMapping k = MeuPlayerClient.OPEN_KEY;
+    private String keyName(int which) {
+        if (listening && listenWhich == which) return "Aperte uma tecla...";
+        KeyMapping k = which == 1 ? MeuPlayerClient.OPEN_KEY : MeuPlayerClient.PAUSE_KEY;
         return k == null ? "?" : k.getTranslatedKeyMessage().getString();
     }
 
     private void settingsLayout() {
         sKeyY = y0 + 30;
-        sKeyX = mainX + 10 + font.width("Tecla para abrir o menu:") + 8;
-        sKeyW = Math.max(font.width("Aperte uma tecla..."), font.width(keyName())) + 16;
+        sKeyX = mainX + 10 + Math.max(font.width(LBL_OPEN), font.width(LBL_PAUSE)) + 8;
+        sKeyW = font.width("Aperte uma tecla...") + 16;
         sSwX = mainX + 10;
-        sSwY = sKeyY + 36;
+        sSwY = sKeyY + 56;
         sCols = mainW >= 400 ? 7 : 5;
         sThW = (mainW - 16 - (sCols - 1) * TH_GAP) / sCols;
         sThY = sSwY + 32;
@@ -406,10 +409,14 @@ public class MusicScreen extends Screen {
 
     private void settingsWidgets() {
         settingsLayout();
-        ghost(sKeyX, sKeyY, sKeyW, 16, () -> {
-            listening = !listening;
-            if (listening) captureHeld();
-        });
+        for (int w = 1; w <= 2; w++) {
+            final int fw = w;
+            ghost(sKeyX, sKeyY + (w - 1) * 20, sKeyW, 16, () -> {
+                listening = !(listening && listenWhich == fw);
+                listenWhich = fw;
+                if (listening) captureHeld();
+            });
+        }
         for (int i = 0; i < Config.ACCENTS.length; i++) {
             final int fi = i;
             ghost(sSwX + i * (SW + SW_GAP), sSwY, SW, SW, () -> {
@@ -457,7 +464,7 @@ public class MusicScreen extends Screen {
                 listening = false;
                 return;
             }
-            KeyMapping km = MeuPlayerClient.OPEN_KEY;
+            KeyMapping km = listenWhich == 2 ? MeuPlayerClient.PAUSE_KEY : MeuPlayerClient.OPEN_KEY;
             if (km != null) {
                 km.setKey(InputConstants.Type.KEYSYM.getOrCreate(k));
                 KeyMapping.resetMapping();
@@ -652,11 +659,15 @@ public class MusicScreen extends Screen {
         g.drawString(font, Component.literal("Configurações").withStyle(ChatFormatting.BOLD), mainX + 10, y0 + 10, WHITE);
 
         // tecla de abrir
-        g.drawString(font, "Tecla para abrir o menu:", mainX + 10, sKeyY + 4, GRAY);
-        boolean hk = inside(mx, my, sKeyX, sKeyY, sKeyW, 16);
-        g.fill(sKeyX, sKeyY, sKeyX + sKeyW, sKeyY + 16, listening ? green() : (hk ? 0xFF3A3A3A : HOVER));
-        String kn = keyName();
-        g.drawString(font, kn, sKeyX + (sKeyW - font.width(kn)) / 2, sKeyY + 4, listening ? onAccent() : WHITE);
+        for (int w = 1; w <= 2; w++) {
+            int ky = sKeyY + (w - 1) * 20;
+            g.drawString(font, w == 1 ? LBL_OPEN : LBL_PAUSE, mainX + 10, ky + 4, GRAY);
+            boolean hk = inside(mx, my, sKeyX, ky, sKeyW, 16);
+            boolean on = listening && listenWhich == w;
+            g.fill(sKeyX, ky, sKeyX + sKeyW, ky + 16, on ? green() : (hk ? 0xFF3A3A3A : HOVER));
+            String kn = keyName(w);
+            g.drawString(font, kn, sKeyX + (sKeyW - font.width(kn)) / 2, ky + 4, on ? onAccent() : WHITE);
+        }
 
         // cor do menu
         g.drawString(font, "Cor do menu", mainX + 10, sSwY - 12, GRAY);

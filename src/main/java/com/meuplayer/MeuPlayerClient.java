@@ -10,6 +10,7 @@ import org.lwjgl.glfw.GLFW;
 
 public class MeuPlayerClient implements ClientModInitializer {
     public static KeyMapping OPEN_KEY;
+    public static KeyMapping PAUSE_KEY;
 
     @Override
     public void onInitializeClient() {
@@ -26,12 +27,21 @@ public class MeuPlayerClient implements ClientModInitializer {
                 GLFW.GLFW_KEY_M,
                 KeyMapping.Category.MISC
         ));
+        KeyMapping pauseKey = PAUSE_KEY = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.meuplayer.pause",
+                InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_J,
+                KeyMapping.Category.MISC
+        ));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openKey.consumeClick()) {
                 if (client.screen == null) {
                     client.setScreen(new MusicScreen());
                 }
+            }
+            while (pauseKey.consumeClick()) {
+                if (client.screen == null) MusicPlayer.INSTANCE.togglePause();
             }
             MusicPlayer.INSTANCE.tick();
         });
