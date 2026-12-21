@@ -558,6 +558,11 @@ public class MusicScreen extends Screen {
                 final int mins = SLEEP_MINS[i];
                 ghost(mainX + 10 + i * (bw + 4), sTop + 12, bw, 16, () -> p.setSleepMinutes(mins));
             }
+            ghost(mainX + 186, sTop + 52, mainW - 196, 16, () -> {
+                Config.INSTANCE.indep = !Config.INSTANCE.indep;
+                Config.INSTANCE.save();
+                setStatus("Vale a partir da próxima música", false);
+            });
             ghost(mainX + 10, sTop + 52, 170, 16, () -> {
                 p.setShuffle(true);
                 if (!p.getTracks().isEmpty()) {
@@ -1115,9 +1120,17 @@ public class MusicScreen extends Screen {
             rfill(g, mainX + 10, sTop + 52, mainX + 180, sTop + 68, hr ? 0xFF404040 : HOVER);
             String rl = "Tocar uma aleatória";
             g.drawString(font, rl, mainX + 10 + (170 - font.width(rl)) / 2, sTop + 56, green());
-            text(g, "Atalhos no menu", mainX + 10, sTop + 82, GRAY);
-            text(g, "P pausa/continua   N próxima   B anterior", mainX + 10, sTop + 94, tc());
-            text(g, "Setas cima/baixo: mudar de página", mainX + 10, sTop + 106, tc());
+            {
+                int ix = mainX + 186, iw = mainW - 196;
+                boolean hi2 = inside(mx, my, ix, sTop + 52, iw, 16);
+                rfill(g, ix, sTop + 52, ix + iw, sTop + 68, hi2 ? 0xFF404040 : HOVER);
+                String il = "Som livre: " + (Config.INSTANCE.indep ? "sim" : "não");
+                g.drawString(font, fit(il, iw - 4), ix + (iw - Math.min(font.width(il), iw - 4)) / 2, sTop + 56, Config.INSTANCE.indep ? green() : WHITE);
+            }
+            text(g, "Som livre: a música não muda com o volume-mestre do jogo", mainX + 10, sTop + 72, DIM);
+            text(g, "Atalhos no menu", mainX + 10, sTop + 88, GRAY);
+            text(g, "P pausa/continua   N próxima   B anterior", mainX + 10, sTop + 100, tc());
+            text(g, "Setas cima/baixo: mudar de página", mainX + 10, sTop + 112, tc());
         }
     }
 

@@ -2,6 +2,9 @@ package com.meuplayer;
 
 import net.minecraft.client.Minecraft;
 import org.lwjgl.openal.AL10;
+import org.lwjgl.openal.ALC;
+import org.lwjgl.openal.ALC10;
+import org.lwjgl.openal.EXTThreadLocalContext;
 import org.lwjgl.stb.STBVorbis;
 import org.lwjgl.stb.STBVorbisInfo;
 import org.lwjgl.system.MemoryStack;
@@ -149,12 +152,17 @@ public class MusicPlayer {
 
     public void togglePause() {
         if (source == 0) return;
-        if (paused) {
-            AL10.alSourcePlay(source);
-        } else {
-            AL10.alSourcePause(source);
+        begin();
+        try {
+            if (paused) {
+                AL10.alSourcePlay(source);
+            } else {
+                AL10.alSourcePause(source);
+            }
+            paused = !paused;
+        } finally {
+            end();
         }
-        paused = !paused;
     }
 
     public void next() {
@@ -185,7 +193,12 @@ public class MusicPlayer {
 
     public void seek(float seconds) {
         if (source != 0 && lengthSec > 0f) {
-            AL10.alSourcef(source, org.lwjgl.openal.AL11.AL_SEC_OFFSET, Math.max(0f, Math.min(seconds, lengthSec - 0.1f)));
+            begin();
+            try {
+                AL10.alSourcef(source, org.lwjgl.openal.AL11.AL_SEC_OFFSET, Math.max(0f, Math.min(seconds, lengthSec - 0.1f)));
+            } finally {
+                end();
+            }
         }
     }
 
@@ -239,7 +252,13 @@ public class MusicPlayer {
     }
 
     public float getPositionSeconds() {
-        return source == 0 ? 0f : AL10.alGetSourcef(source, org.lwjgl.openal.AL11.AL_SEC_OFFSET);
+        if (source == 0) return 0f;
+        begin();
+        try {
+            return AL10.alGetSourcef(source, org.lwjgl.openal.AL11.AL_SEC_OFFSET);
+        } finally {
+            end();
+        }
     }
 
     /** Chamado todo tick: passa pra proxima musica quando a atual termina. */
@@ -266,14 +285,17 @@ public class MusicPlayer {
      */
     private void applyGain() {
         if (source == 0) return;
+        begin();
         try {
-            float lg = AL10.alGetListenerf(AL10.AL_GAIN);
+            float lg = altActive ? 1f : AL10.alGetListenerf(AL10.AL_GAIN);
             float t = lg > 0.001f ? volume / lg : volume;
             t = Math.max(0f, Math.min(t, 8f));
             AL10.alSourcef(source, AL10.AL_MAX_GAIN, Math.max(1f, t));
             AL10.alSourcef(source, AL10.AL_GAIN, t);
             AL10.alGetError(); // limpa qualquer erro (ex.: limite de ganho do driver)
         } catch (Throwable ignored) {
+        } finally {
+            end();
         }
     }
 
@@ -284,7 +306,14 @@ public class MusicPlayer {
             if (source != 0 && !paused) togglePause();
         }
         if (source == 0 || paused || loading) return;
-        if (AL10.alGetSourcei(source, AL10.AL_SOURCE_STATE) == AL10.AL_STOPPED) {
+        boolean stopped;
+        begin();
+        try {
+            stopped = AL10.alGetSourcei(source, AL10.AL_SOURCE_STATE) == AL10.AL_STOPPED;
+        } finally {
+            end();
+        }
+        if (stopped) {
             if (repeat) {
                 play(qIndex);
             } else {
@@ -296,16 +325,85 @@ public class MusicPlayer {
     // ---------- internos ----------
 
     private void stopInternal() {
-        if (source != 0) {
-            AL10.alSourceStop(source);
-            AL10.alDeleteSources(source);
-            source = 0;
-        }
-        if (buffer != 0) {
-            AL10.alDeleteBuffers(buffer);
-            buffer = 0;
+        begin();
+        try {
+            if (source != 0) {
+                AL10.alSourceStop(source);
+                AL10.alDeleteSources(source);
+                source = 0;
+            }
+            if (buffer != 0) {
+                AL10.alDeleteBuffers(buffer);
+                buffer = 0;
+            }
+        } finally {
+            end();
         }
         lengthSec = 0f;
+    }
+
+    // ---------- contexto de audio proprio ----------
+    // A musica toca num contexto OpenAL separado do jogo. Assim o volume-mestre do
+    // Minecraft (que age no "ouvinte" do contexto do jogo) nao muda nem silencia a musica.
+
+    private int depth = 0;
+    private long altCtx = 0, altDev = 0;
+    private boolean altOk = true;
+    private boolean altActive = false;
+    private boolean srcInAlt = false;
+
+    private void begin() {
+        if (depth++ > 0) return;
+        altActive = false;
+        if (!altOk) return;
+        try {
+            boolean want = source != 0 ? srcInAlt : Config.INSTANCE.indep;
+            if (!want) return;
+            long cur = ALC10.alcGetCurrentContext();
+            long dev = ALC10.alcGetContextsDevice(cur);
+            if (dev == 0) return;
+            if (altCtx != 0 && dev != altDev) {
+                // o jogo recriou o sistema de som: o que era nosso deixou de existir
+                altCtx = 0;
+                source = 0;
+                buffer = 0;
+                lengthSec = 0f;
+                paused = false;
+                srcInAlt = false;
+            }
+            if (altCtx == 0) {
+                if (!ALC.createCapabilities(dev).ALC_EXT_thread_local_context) {
+                    altOk = false;
+                    return;
+                }
+                long c = ALC10.alcCreateContext(dev, (IntBuffer) null);
+                if (c == 0) {
+                    altOk = false;
+                    return;
+                }
+                altCtx = c;
+                altDev = dev;
+            }
+            if (EXTThreadLocalContext.alcSetThreadContext(altCtx)) {
+                altActive = true;
+            } else {
+                altOk = false;
+            }
+        } catch (Throwable t) {
+            altOk = false;
+            altActive = false;
+        }
+    }
+
+    private void end() {
+        if (--depth > 0) return;
+        if (altActive) {
+            try {
+                EXTThreadLocalContext.alcSetThreadContext(0L);
+            } catch (Throwable ignored) {
+            }
+            altActive = false;
+        }
     }
 
     private void decode(Path path, int token) {
@@ -372,7 +470,9 @@ public class MusicPlayer {
             MemoryUtil.memFree(pcm);
             return;
         }
+        begin();
         try {
+            srcInAlt = altActive;
             buffer = AL10.alGenBuffers();
             AL10.alBufferData(buffer,
                     channels == 1 ? AL10.AL_FORMAT_MONO16 : AL10.AL_FORMAT_STEREO16,
@@ -390,6 +490,7 @@ public class MusicPlayer {
             loading = false;
             stopInternal();
         } finally {
+            end();
             MemoryUtil.memFree(pcm);
         }
     }

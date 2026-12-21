@@ -33,6 +33,7 @@ public class Config {
     public boolean bold = false;
     public boolean welcome = true; // tela "Bem-vindo, meu nobre" ao abrir o menu
     public int sort = 0;       // 0 = A-Z, 1 = Z-A, 2 = ordem original da playlist
+    public boolean indep = true; // musica independente do volume-mestre do jogo
     public float volume = 0.7f;
     public boolean shuffle = false;
     public boolean repeat = false;
@@ -54,6 +55,7 @@ public class Config {
                     welcome = c.welcome;
                     sort = c.sort;
                     volume = c.volume;
+                    indep = c.indep;
                     shuffle = c.shuffle;
                     repeat = c.repeat;
                 }
