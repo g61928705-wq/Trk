@@ -59,7 +59,26 @@ public class Playlists {
             } catch (Exception ignored) {
             }
         }
+        mergeNewBundled();
         if (map.isEmpty()) map.put("Favoritas", new ArrayList<>());
+    }
+
+    /** Playlists novas que vem no mod (ex: "Pra lembrar dela") entram uma unica vez em quem ja tinha arquivo. */
+    private void mergeNewBundled() {
+        if (file == null) return;
+        Path marker = file.resolveSibling(file.getFileName() + ".seed2");
+        if (Files.exists(marker)) return;
+        try (Reader r = new java.io.InputStreamReader(
+                Playlists.class.getResourceAsStream("/assets/meuplayer/playlists.json"), StandardCharsets.UTF_8)) {
+            Map<String, List<String>> b = GSON.fromJson(r, new TypeToken<LinkedHashMap<String, List<String>>>() {
+            }.getType());
+            if (b != null && b.containsKey("Pra lembrar dela") && !map.containsKey("Pra lembrar dela")) {
+                map.put("Pra lembrar dela", new ArrayList<>(b.get("Pra lembrar dela")));
+                save();
+            }
+            Files.writeString(marker, "ok");
+        } catch (Exception ignored) {
+        }
     }
 
     public void save() {
