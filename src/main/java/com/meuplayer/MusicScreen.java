@@ -404,7 +404,7 @@ public class MusicScreen extends Screen {
         if (regMode) drawField(g, p2Box, "Repetir senha", p2Txt, true, authPass2Y());
 
         boolean hb = inside(mx, my, aX, authBtnY(), aW, 20);
-        g.fill(aX, authBtnY(), aX + aW, authBtnY() + 20, hb ? greenHi() : green());
+        rfill(g, aX, authBtnY(), aX + aW, authBtnY() + 20, hb ? greenHi() : green());
         String bl = regMode ? "Criar conta" : "Entrar";
         g.drawString(font, Component.literal(bl).withStyle(ChatFormatting.BOLD),
                 aX + (aW - font.width(bl)) / 2, authBtnY() + 6, onAccent());
@@ -620,6 +620,63 @@ public class MusicScreen extends Screen {
         return false;
     }
 
+    // ---------------------------------------------------------------- visual (capas, cantos, brilho)
+
+    private final long openAt = System.currentTimeMillis();
+
+    /** Retangulo com cantinhos cortados (visual arredondado). */
+    private static void rfill(GuiGraphics g, int x, int y, int x2, int y2, int c) {
+        if (x2 - x < 3 || y2 - y < 3) {
+            g.fill(x, y, x2, y2, c);
+            return;
+        }
+        g.fill(x + 1, y, x2 - 1, y2, c);
+        g.fill(x, y + 1, x2, y2 - 1, c);
+    }
+
+    private static int hsv(float h, float sat, float v) {
+        float c = v * sat;
+        float x = c * (1 - Math.abs((h / 60f) % 2 - 1));
+        float m = v - c;
+        float r, gg, b;
+        switch ((int) (h / 60f) % 6) {
+            case 0: r = c; gg = x; b = 0; break;
+            case 1: r = x; gg = c; b = 0; break;
+            case 2: r = 0; gg = c; b = x; break;
+            case 3: r = 0; gg = x; b = c; break;
+            case 4: r = x; gg = 0; b = c; break;
+            default: r = c; gg = 0; b = x; break;
+        }
+        return 0xFF000000 | ((int) ((r + m) * 255) << 16) | ((int) ((gg + m) * 255) << 8) | (int) ((b + m) * 255);
+    }
+
+    /** "Capa" de cada musica: degrade colorido sempre igual para o mesmo nome, com a inicial. */
+    private void cover(GuiGraphics g, String name, int x, int y, int sz) {
+        float h = (name.hashCode() & 0x7fffffff) % 360;
+        g.fillGradient(x, y, x + sz, y + sz, hsv(h, 0.62f, 0.95f), hsv((h + 55) % 360, 0.80f, 0.50f));
+        g.fill(x, y, x + 1, y + 1, 0x66000000);
+        g.fill(x + sz - 1, y, x + sz, y + 1, 0x66000000);
+        g.fill(x, y + sz - 1, x + 1, y + sz, 0x66000000);
+        g.fill(x + sz - 1, y + sz - 1, x + sz, y + sz, 0x66000000);
+        String L = "";
+        for (int i = 0; i < name.length(); i++) {
+            char ch = name.charAt(i);
+            if (Character.isLetter(ch)) {
+                L = String.valueOf(Character.toUpperCase(ch));
+                break;
+            }
+        }
+        if (!L.isEmpty() && sz >= 14) g.drawString(font, L, x + (sz - font.width(L)) / 2, y + (sz - 8) / 2, 0xFFFFFFFF);
+    }
+
+    private void eqBars(GuiGraphics g, int x, int base, int maxH, int c) {
+        long tm = System.currentTimeMillis();
+        for (int b = 0; b < 3; b++) {
+            int bh = 2 + (int) (Math.abs(Math.sin(tm / 170.0 + b * 1.9)) * (maxH - 2));
+            g.fill(x + b * 3, base - bh, x + b * 3 + 2, base, c);
+        }
+    }
+
     // ---------------------------------------------------------------- desenho
 
     @Override
@@ -639,7 +696,13 @@ public class MusicScreen extends Screen {
             g.fill(x0, y0, x0 + SIDE_W, by, Config.INSTANCE.bg >= 0 ? 0xD0000000 : 0xA6000000);
         }
         g.fill(x0, y0, x0 + pw, y0 + 3, green());
-        g.fillGradient(x0, y0 + 3, x0 + pw, y0 + 18, (green() & 0x00FFFFFF) | 0x50000000, green() & 0x00FFFFFF);
+        g.fillGradient(x0, y0 + 3, x0 + pw, y0 + 44, (green() & 0x00FFFFFF) | 0x48000000, green() & 0x00FFFFFF);
+        // brilho que passeia pela barra de cima
+        int shx = x0 + (int) ((System.currentTimeMillis() / 14) % (pw + 120)) - 60;
+        for (int k = 0; k < 3; k++) {
+            int a = Math.max(x0, shx - 20 + k * 14), b = Math.min(x0 + pw, shx + 20 - k * 14);
+            if (a < b) g.fill(a, y0, b, y0 + 3, (0x30 + k * 0x20) << 24 | 0xFFFFFF);
+        }
 
         if (auth) {
             drawAuth(g, mx, my);
@@ -657,6 +720,9 @@ public class MusicScreen extends Screen {
         g.fill(x0, y0 + 3, x0 + 1, y0 + ph, bc);
         g.fill(x0 + pw - 1, y0 + 3, x0 + pw, y0 + ph, bc);
         g.fill(x0, y0 + ph - 1, x0 + pw, y0 + ph, bc);
+        // abre com um fade suave
+        long dt = System.currentTimeMillis() - openAt;
+        if (dt < 260) g.fill(x0 - 4, y0 - 4, x0 + pw + 4, y0 + ph + 4, ((int) (255 * (1 - dt / 260.0)) & 255) << 24);
     }
 
     // ---------------------------------------------------------------- imagem de fundo
@@ -708,10 +774,21 @@ public class MusicScreen extends Screen {
     }
 
     private void drawSidebar(GuiGraphics g, int mx, int my) {
-        g.drawString(font, Component.literal("Spotify do Trk").withStyle(ChatFormatting.BOLD), x0 + 10, y0 + 12, green());
+        // logo + nome
+        rfill(g, x0 + 10, y0 + 8, x0 + 22, y0 + 20, green());
+        g.fill(x0 + 13, y0 + 13, x0 + 14, y0 + 17, onAccent());
+        g.fill(x0 + 15, y0 + 11, x0 + 16, y0 + 17, onAccent());
+        g.fill(x0 + 17, y0 + 14, x0 + 18, y0 + 17, onAccent());
+        g.fill(x0 + 19, y0 + 12, x0 + 20, y0 + 17, onAccent());
+        g.drawString(font, Component.literal("Spotify do Trk").withStyle(ChatFormatting.BOLD), x0 + 27, y0 + 10, green());
 
         String who = Accounts.INSTANCE.currentName();
-        text(g, who == null ? "convidado" : "@" + font.plainSubstrByWidth(who, SIDE_W - 30), x0 + 10, y0 + 23, DIM);
+        String ini = who == null ? "?" : who.substring(0, 1).toUpperCase();
+        g.fillGradient(x0 + 10, y0 + 22, x0 + 19, y0 + 31, greenHi(), green());
+        g.drawString(font, ini, x0 + 12, y0 + 22, onAccent());
+        g.drawString(font, who == null ? "convidado" : "@" + font.plainSubstrByWidth(who, SIDE_W - 40), x0 + 23, y0 + 22, DIM);
+
+        g.fill(x0 + 10, y0 + 33, x0 + SIDE_W - 10, y0 + 34, 0x22FFFFFF);
 
         int entries = 1 + names.size();
         int maxSide = Math.max(1, (by - 70 - (y0 + 34)) / SIDE_ROW);
@@ -720,27 +797,43 @@ public class MusicScreen extends Screen {
             boolean sel = !settings && ((nm == null && selName == null) || (nm != null && nm.equals(selName)));
             int y = y0 + 34 + i * SIDE_ROW;
             boolean hov = inside(mx, my, x0, y, SIDE_W, SIDE_ROW);
-            if (sel) g.fill(x0, y, x0 + SIDE_W, y + SIDE_ROW, BAR);
-            else if (hov) g.fill(x0, y, x0 + SIDE_W, y + SIDE_ROW, 0xFF101010);
-            if (sel) g.fill(x0, y, x0 + 3, y + SIDE_ROW, green());
+            if (sel) {
+                g.fill(x0, y, x0 + SIDE_W, y + SIDE_ROW, (green() & 0x00FFFFFF) | 0x30000000);
+                g.fill(x0, y, x0 + 3, y + SIDE_ROW, green());
+            } else if (hov) {
+                g.fill(x0, y, x0 + SIDE_W, y + SIDE_ROW, 0x30FFFFFF);
+            }
+            if (nm == null) {
+                g.fillGradient(x0 + 10, y + 5, x0 + 20, y + 15, greenHi(), green());
+                g.fill(x0 + 13, y + 8, x0 + 14, y + 12, onAccent());
+                g.fill(x0 + 16, y + 8, x0 + 17, y + 12, onAccent());
+            } else {
+                cover(g, nm, x0 + 10, y + 5, 10);
+            }
             String label = i == 0 ? "Todas as músicas" : nm;
-            label = fit(label, SIDE_W - 20);
-            text(g, label, x0 + 10, y + 6, sel ? tc() : (hov ? tc() : GRAY));
+            label = fit(label, SIDE_W - 38);
+            text(g, label, x0 + 26, y + 6, sel || hov ? tc() : GRAY);
         }
 
         // nova playlist
         boolean hovNew = inside(mx, my, x0, by - 22, SIDE_W, 20);
-        if (hovNew) g.fill(x0, by - 22, x0 + SIDE_W, by - 2, 0xFF101010);
-        text(g, "+ Nova playlist", x0 + 10, by - 16, hovNew ? greenHi() : green());
+        rfill(g, x0 + 8, by - 20, x0 + SIDE_W - 8, by - 4, hovNew ? (green() & 0x00FFFFFF) | 0x55000000 : (green() & 0x00FFFFFF) | 0x22000000);
+        text(g, "+ Nova playlist", x0 + 14, by - 16, hovNew ? greenHi() : green());
 
         boolean hovSet = inside(mx, my, x0, by - 66, SIDE_W, 20);
-        if (settings) g.fill(x0, by - 66, x0 + 3, by - 46, green());
-        else if (hovSet) g.fill(x0, by - 66, x0 + SIDE_W, by - 46, 0xFF101010);
-        text(g, "Configurações", x0 + 10, by - 60, settings || hovSet ? tc() : GRAY);
+        if (settings) {
+            g.fill(x0, by - 66, x0 + SIDE_W, by - 46, (green() & 0x00FFFFFF) | 0x30000000);
+            g.fill(x0, by - 66, x0 + 3, by - 46, green());
+        } else if (hovSet) {
+            g.fill(x0, by - 66, x0 + SIDE_W, by - 46, 0x30FFFFFF);
+        }
+        text(g, "Configurações", x0 + 26, by - 60, settings || hovSet ? tc() : GRAY);
+        rfill(g, x0 + 10, by - 61, x0 + 20, by - 51, settings ? green() : 0xFF3A3A3A);
+        g.fill(x0 + 13, by - 58, x0 + 17, by - 54, onAccent());
 
         if (selName != null && !settings) {
             boolean hovDel = inside(mx, my, x0, by - 44, SIDE_W, 20);
-            if (hovDel) g.fill(x0, by - 44, x0 + SIDE_W, by - 24, 0xFF101010);
+            if (hovDel) g.fill(x0, by - 44, x0 + SIDE_W, by - 24, 0x30FF5555);
             text(g, "x Excluir playlist", x0 + 10, by - 38, hovDel ? 0xFFFF8888 : RED);
         }
     }
@@ -753,7 +846,7 @@ public class MusicScreen extends Screen {
         for (int i = 0; i < 3; i++) {
             boolean on = settingsTab == i;
             boolean hv = inside(mx, my, tabX[i], y0 + 28, tabW[i], 14);
-            g.fill(tabX[i], y0 + 28, tabX[i] + tabW[i], y0 + 42, on ? green() : (hv ? 0xFF3A3A3A : HOVER));
+            rfill(g, tabX[i], y0 + 28, tabX[i] + tabW[i], y0 + 42, on ? green() : (hv ? 0xFF3A3A3A : HOVER));
             g.drawString(font, TABS[i], tabX[i] + 8, y0 + 31, on ? onAccent() : WHITE);
         }
 
@@ -763,7 +856,7 @@ public class MusicScreen extends Screen {
                 text(g, w == 1 ? LBL_OPEN : LBL_PAUSE, mainX + 10, ky + 4, GRAY);
                 boolean hk = inside(mx, my, sKeyX, ky, sKeyW, 16);
                 boolean on = listening && listenWhich == w;
-                g.fill(sKeyX, ky, sKeyX + sKeyW, ky + 16, on ? green() : (hk ? 0xFF3A3A3A : HOVER));
+                rfill(g, sKeyX, ky, sKeyX + sKeyW, ky + 16, on ? green() : (hk ? 0xFF3A3A3A : HOVER));
                 String kn = keyName(w);
                 text(g, kn, sKeyX + (sKeyW - font.width(kn)) / 2, ky + 4, on ? onAccent() : tc());
             }
@@ -772,14 +865,14 @@ public class MusicScreen extends Screen {
                 int x = szX + i * (szW + 4);
                 boolean on = Config.INSTANCE.size == i;
                 boolean hv = inside(mx, my, x, sTop + 60, szW, 16);
-                g.fill(x, sTop + 60, x + szW, sTop + 76, on ? green() : (hv ? 0xFF3A3A3A : HOVER));
+                rfill(g, x, sTop + 60, x + szW, sTop + 76, on ? green() : (hv ? 0xFF3A3A3A : HOVER));
                 g.drawString(font, SIZES[i], x + (szW - font.width(SIZES[i])) / 2, sTop + 64, on ? onAccent() : WHITE);
             }
             String u = Accounts.INSTANCE.currentName();
             String acc = u == null ? "Conta: convidado" : "Conta: @" + u;
             text(g, font.plainSubstrByWidth(acc, mainW - 130), mainX + 10, sAccY + 4, GRAY);
             boolean ha = inside(mx, my, mainX + mainW - 112, sAccY, 102, 16);
-            g.fill(mainX + mainW - 112, sAccY, mainX + mainW - 10, sAccY + 16, ha ? 0xFF3A3A3A : HOVER);
+            rfill(g, mainX + mainW - 112, sAccY, mainX + mainW - 10, sAccY + 16, ha ? 0xFF3A3A3A : HOVER);
             String al = u == null ? "Entrar / criar" : "Sair da conta";
             g.drawString(font, al, mainX + mainW - 112 + (102 - font.width(al)) / 2, sAccY + 4, u == null ? green() : 0xFFFF8888);
         } else if (settingsTab == 1) {
@@ -814,7 +907,7 @@ public class MusicScreen extends Screen {
                 g.fill(x, sSwY, x + SW, sSwY + SW, Config.TEXT_COLORS[i]);
             }
             boolean hb = inside(mx, my, sSwX, sTop + 40, 120, 16);
-            g.fill(sSwX, sTop + 40, sSwX + 120, sTop + 56, hb ? 0xFF3A3A3A : HOVER);
+            rfill(g, sSwX, sTop + 40, sSwX + 120, sTop + 56, hb ? 0xFF3A3A3A : HOVER);
             String bl = "Negrito: " + (Config.INSTANCE.bold ? "ligado" : "desligado");
             g.drawString(font, bl, sSwX + (120 - font.width(bl)) / 2, sTop + 44, Config.INSTANCE.bold ? green() : WHITE);
             text(g, "Exemplo:", mainX + 10, sTop + 68, GRAY);
@@ -826,14 +919,14 @@ public class MusicScreen extends Screen {
     private void drawHeader(GuiGraphics g, int mx, int my) {
         String title = selName == null ? "Todas as músicas" : selName;
         title = font.plainSubstrByWidth(title, mainW - 90);
-        g.drawString(font, Component.literal(title).withStyle(ChatFormatting.BOLD), mainX + 10, y0 + 10, WHITE);
+        g.drawString(font, Component.literal(title).withStyle(ChatFormatting.BOLD), mainX + 10, y0 + 10, tc());
 
         String count = songs.size() + (songs.size() == 1 ? " música" : " músicas");
         text(g, count, mainX + 10, y0 + 30, GRAY);
 
         // botao "Tocar tudo"
         boolean hovPlay = inside(mx, my, mainX + 90, y0 + 26, 60, 16);
-        g.fill(mainX + 90, y0 + 26, mainX + 150, y0 + 42, hovPlay ? greenHi() : green());
+        rfill(g, mainX + 90, y0 + 26, mainX + 150, y0 + 42, hovPlay ? greenHi() : green());
         String pt = "Tocar tudo";
         text(g, pt, mainX + 90 + (60 - font.width(pt)) / 2, y0 + 30, onAccent());
 
@@ -841,22 +934,22 @@ public class MusicScreen extends Screen {
         for (int i = 0; i < 3; i++) {
             boolean on = filter == i;
             boolean hv = inside(mx, my, chipX[i], y0 + 46, chipW[i], 14);
-            g.fill(chipX[i], y0 + 46, chipX[i] + chipW[i], y0 + 60, on ? green() : (hv ? 0xFF3A3A3A : HOVER));
+            rfill(g, chipX[i], y0 + 46, chipX[i] + chipW[i], y0 + 60, on ? green() : (hv ? 0xFF404040 : 0xCC2A2A2A));
             text(g, CHIPS[i], chipX[i] + 7, y0 + 49, on ? onAccent() : tc());
         }
 
         // ordem
         String sl = sortLabel(chipX[2] + chipW[2] + 4);
         boolean hs = inside(mx, my, sortX, y0 + 46, sortW, 14);
-        g.fill(sortX, y0 + 46, sortX + sortW, y0 + 60, hs ? 0xFF3A3A3A : HOVER);
-        g.fill(sortX, y0 + 58, sortX + sortW, y0 + 60, green());
+        rfill(g, sortX, y0 + 46, sortX + sortW, y0 + 60, hs ? 0xFF404040 : 0xCC2A2A2A);
+        g.fill(sortX + 2, y0 + 59, sortX + sortW - 2, y0 + 60, green());
         text(g, sl, sortX + 7, y0 + 49, tc());
 
         // destino das musicas adicionadas
         if (selName == null && !names.isEmpty()) {
             int tw = mainW - 166;
             boolean hov = inside(mx, my, mainX + 156, y0 + 26, tw, 16);
-            g.fill(mainX + 156, y0 + 26, mainX + 156 + tw, y0 + 42, hov ? 0xFF3A3A3A : HOVER);
+            rfill(g, mainX + 156, y0 + 26, mainX + 156 + tw, y0 + 42, hov ? 0xFF404040 : 0xCC2A2A2A);
             String t = font.plainSubstrByWidth("+ vai para: " + targetPlaylist, tw - 8);
             text(g, t, mainX + 160, y0 + 30, tc());
         }
@@ -864,8 +957,8 @@ public class MusicScreen extends Screen {
         // paginacao
         boolean hp = inside(mx, my, x0 + pw - 58, y0 + 8, 18, 16);
         boolean hn = inside(mx, my, x0 + pw - 28, y0 + 8, 18, 16);
-        g.fill(x0 + pw - 58, y0 + 8, x0 + pw - 40, y0 + 24, hp ? 0xFF3A3A3A : HOVER);
-        g.fill(x0 + pw - 28, y0 + 8, x0 + pw - 10, y0 + 24, hn ? 0xFF3A3A3A : HOVER);
+        rfill(g, x0 + pw - 58, y0 + 8, x0 + pw - 40, y0 + 24, hp ? 0xFF404040 : 0xCC2A2A2A);
+        rfill(g, x0 + pw - 28, y0 + 8, x0 + pw - 10, y0 + 24, hn ? 0xFF404040 : 0xCC2A2A2A);
         text(g, "<", x0 + pw - 52, y0 + 12, page > 0 ? tc() : DIM);
         text(g, ">", x0 + pw - 22, y0 + 12, page < maxPage ? tc() : DIM);
         String pg = (page + 1) + "/" + (maxPage + 1);
@@ -889,6 +982,7 @@ public class MusicScreen extends Screen {
             return;
         }
         Path now = p.getCurrentPath();
+        boolean running = p.isActive() && !p.isPaused();
         int start = page * perPage;
         for (int i = 0; i < perPage; i++) {
             int idx = start + i;
@@ -898,64 +992,82 @@ public class MusicScreen extends Screen {
             int rx = mainX + 8;
             int ry = listTop + i * ROW_H;
             int rw = mainW - 16;
-            boolean hov = inside(mx, my, rx, ry, rw, ROW_H - 2);
-            if (hov) g.fill(rx, ry, rx + rw, ry + ROW_H - 2, HOVER);
-            else if (playing) g.fill(rx, ry, rx + rw, ry + ROW_H - 2, (green() & 0x00FFFFFF) | 0x38000000);
-            else g.fill(rx, ry, rx + rw, ry + ROW_H - 2, 0x70000000);
-            g.fill(rx, ry + ROW_H - 2, rx + rw, ry + ROW_H - 1, 0x22FFFFFF);
-            if (playing) g.fill(rx, ry, rx + 3, ry + ROW_H - 2, green());
+            int rh = ROW_H - 2;
+            boolean hov = inside(mx, my, rx, ry, rw, rh);
+            int rowBg = hov ? 0xE03A3A3A : playing ? (green() & 0x00FFFFFF) | 0x40000000 : 0x78000000;
+            rfill(g, rx, ry, rx + rw, ry + rh, rowBg);
+            if (playing) g.fill(rx, ry + 2, rx + 3, ry + rh - 2, green());
+            else if (hov) g.fill(rx, ry + 2, rx + 2, ry + rh - 2, 0xAAFFFFFF);
 
-            int ty = ry + (ROW_H - 2 - 8) / 2;
-            String num = playing ? ">" : String.valueOf(idx + 1);
-            text(g, num, rx + 6, ty, playing ? green() : DIM);
-
+            int ty = ry + (rh - 8) / 2;
             String n = song.getFileName().toString();
             n = n.substring(0, n.length() - 4);
-            boolean sp = isSped(song);
-            n = fit(n, rw - (sp ? 84 : 62));
-            if (sp) {
-                int bx = rx + rw - 46;
-                g.fill(bx, ty - 2, bx + 20, ty + 10, (green() & 0x00FFFFFF) | 0x50000000);
-                text(g, "SU", bx + 4, ty, tc());
-            }
-            text(g, n, rx + 24, ty, playing ? green() : tc());
+            if (playing && running) eqBars(g, rx + 8, ry + rh - 7, 9, green());
+            else text(g, playing ? ">" : String.valueOf(idx + 1), rx + 6, ty, playing ? green() : DIM);
+            cover(g, n, rx + 26, ry + 2, 18);
 
-            boolean hovAct = inside(mx, my, rx + rw - 22, ry, 22, ROW_H - 2);
+            boolean sp = isSped(song);
+            String shown = fit(n, rw - (sp ? 104 : 80));
+            text(g, shown, rx + 50, ty, playing ? greenHi() : tc());
+            if (sp) {
+                int bx = rx + rw - 48;
+                rfill(g, bx, ty - 2, bx + 22, ty + 10, (green() & 0x00FFFFFF) | 0x66000000);
+                g.drawString(font, "SU", bx + 5, ty, 0xFFFFFFFF);
+            }
+
+            boolean hovAct = inside(mx, my, rx + rw - 22, ry, 22, rh);
             String act = selName == null ? "+" : "x";
-            int col = selName == null ? (hovAct ? greenHi() : green()) : (hovAct ? 0xFFFF8888 : RED);
-            text(g, act, rx + rw - 14, ty, col);
+            int col = selName == null ? (hovAct ? onAccent() : green()) : (hovAct ? 0xFFFFFFFF : RED);
+            int bgc = selName == null ? (hovAct ? green() : 0x33FFFFFF) : (hovAct ? RED : 0x33FFFFFF);
+            rfill(g, rx + rw - 20, ry + 4, rx + rw - 6, ry + rh - 4, bgc);
+            g.drawString(font, act, rx + rw - 15, ty, col);
         }
 
         if (System.currentTimeMillis() < statusUntil) {
             String s = font.plainSubstrByWidth(status, mainW - 20);
-            text(g, s, mainX + 10, by - 12, statusError ? RED : green());
+            int w = font.width(s) + 14;
+            rfill(g, mainX + 8, by - 20, mainX + 8 + w, by - 6, 0xE0101010);
+            g.fill(mainX + 8, by - 20, mainX + 10, by - 6, statusError ? RED : green());
+            text(g, s, mainX + 15, by - 17, statusError ? RED : green());
         }
     }
 
     private void drawBottom(GuiGraphics g, int mx, int my) {
         g.fill(x0, by, x0 + pw, y0 + ph, BAR);
-        g.fill(x0, by, x0 + pw, by + 1, HOVER);
+        g.fillGradient(x0, by, x0 + pw, by + 10, 0x40000000, 0x00000000);
+        g.fill(x0, by, x0 + pw, by + 1, 0x33FFFFFF);
 
-        // musica atual (esquerda)
+        // capa + musica atual (esquerda)
         Path now = p.getCurrentPath();
         String title;
+        boolean has = now != null && p.isActive();
         if (p.isLoading()) title = "Carregando...";
-        else if (now != null && p.isActive()) {
+        else if (has) {
             title = now.getFileName().toString();
             title = title.substring(0, title.length() - 4);
         } else title = "Nada tocando";
-        text(g, "Tocando agora", x0 + 10, by + 10, DIM);
-        if (now != null && p.isActive() && !p.isPaused()) {
-            long tm = System.currentTimeMillis();
-            int ex = x0 + 10 + font.width("Tocando agora") + 6;
-            for (int b = 0; b < 3; b++) {
-                int bh = 2 + (int) (Math.abs(Math.sin(tm / 170.0 + b * 1.9)) * 6);
-                g.fill(ex + b * 3, by + 18 - bh, ex + b * 3 + 2, by + 18, green());
-            }
+        if (has) {
+            cover(g, title, x0 + 8, by + 9, 34);
+            g.fill(x0 + 7, by + 8, x0 + 43, by + 9, green());
+        } else {
+            rfill(g, x0 + 8, by + 9, x0 + 42, by + 43, 0xFF262626);
+            for (int b = 0; b < 3; b++) g.fill(x0 + 17 + b * 5, by + 32 - (3 + b * 3), x0 + 19 + b * 5, by + 32, 0xFF4D4D4D);
         }
-        text(g, font.plainSubstrByWidth(title, 118), x0 + 10, by + 22, tc());
+        int tx = x0 + 48, boxW = 84;
+        text(g, "Tocando agora", tx, by + 10, DIM);
+        if (has && !p.isPaused()) eqBars(g, tx + font.width("Tocando agora") + 5 > x0 + 128 ? x0 + 120 : tx + font.width("Tocando agora") + 5, by + 18, 7, green());
+        int tw = font.width(title);
+        if (tw <= boxW) {
+            text(g, title, tx, by + 22, tc());
+        } else {
+            g.enableScissor(tx, by + 20, tx + boxW, by + 32);
+            int off = (int) ((System.currentTimeMillis() / 30) % (tw + 30));
+            text(g, title, tx - off, by + 22, tc());
+            text(g, title, tx - off + tw + 30, by + 22, tc());
+            g.disableScissor();
+        }
         if (!p.getError().isEmpty()) {
-            text(g, font.plainSubstrByWidth(p.getError(), 118), x0 + 10, by + 36, RED);
+            text(g, font.plainSubstrByWidth(p.getError(), 118), x0 + 10, by + 46, RED);
         }
 
         // controles
@@ -983,22 +1095,27 @@ public class MusicScreen extends Screen {
         String total = fmt(len);
         text(g, total, ctrlX + ctrlW - font.width(total), by + 34, GRAY);
         g.fill(seekX, by + 34, seekX + seekW, by + 44, BAR); // cobre o slider invisivel
-        g.fill(seekX, by + 37, seekX + seekW, by + 41, 0xFF4D4D4D);
+        rfill(g, seekX, by + 37, seekX + seekW, by + 41, 0xFF3A3A3A);
         float ratio = len > 0f ? Math.min(1f, pos / len) : 0f;
         int filled = (int) (seekW * ratio);
         boolean hovSeek = inside(mx, my, seekX, by + 34, seekW, 10);
-        g.fill(seekX, by + 37, seekX + filled, by + 41, hovSeek ? greenHi() : green());
-        g.fill(seekX + filled - 2, by + 35, seekX + filled + 2, by + 43, WHITE);
+        if (filled > 2) rfill(g, seekX, by + 37, seekX + filled, by + 41, hovSeek ? greenHi() : green());
+        if (hovSeek) rfill(g, seekX + filled - 5, by + 34, seekX + filled + 5, by + 44, (green() & 0x00FFFFFF) | 0x55000000);
+        rfill(g, seekX + filled - 3, by + 35, seekX + filled + 3, by + 43, 0xFFFFFFFF);
 
-        // volume
+        // volume em barrinhas
         String vol = "Volume " + Math.round(p.getVolume() * 100) + "%";
         text(g, font.plainSubstrByWidth(vol, volW + 4), volX, by + 14, GRAY);
-        g.fill(volX, by + 28, volX + volW, by + 38, BAR);
-        g.fill(volX, by + 31, volX + volW, by + 35, 0xFF4D4D4D);
-        int vf = (int) (volW * p.getVolume());
+        g.fill(volX, by + 26, volX + volW, by + 40, BAR);
+        int segs = 10;
+        int segW = Math.max(2, (volW - (segs - 1) * 2) / segs);
         boolean hovVol = inside(mx, my, volX, by + 28, volW, 10);
-        g.fill(volX, by + 31, volX + vf, by + 35, hovVol ? greenHi() : green());
-        g.fill(volX + vf - 2, by + 29, volX + vf + 2, by + 37, WHITE);
+        for (int i = 0; i < segs; i++) {
+            int sx = volX + i * (segW + 2);
+            int sh = 3 + i * 6 / (segs - 1);
+            boolean lit = (i + 0.5f) / segs <= p.getVolume() + 0.001f;
+            g.fill(sx, by + 38 - sh, sx + segW, by + 38, lit ? (hovVol ? greenHi() : green()) : 0xFF3A3A3A);
+        }
     }
 
     private void button(GuiGraphics g, int mx, int my, int x, int y, int w, int h,
@@ -1010,11 +1127,12 @@ public class MusicScreen extends Screen {
             bg = hov ? greenHi() : green();
             fg = onAccent();
         } else {
-            bg = hov ? 0xFF3A3A3A : HOVER;
-            fg = on ? green() : WHITE;
+            bg = hov ? 0xFF404040 : 0xFF2A2A2A;
+            fg = on ? green() : tc();
         }
-        g.fill(x, y, x + w, y + h, bg);
-        if (on) g.fill(x, y + h - 2, x + w, y + h, green());
+        rfill(g, x, y, x + w, y + h, bg);
+        if (primary) g.fill(x + 1, y + 1, x + w - 1, y + 2, 0x44FFFFFF);
+        if (on) g.fill(x + 2, y + h - 2, x + w - 2, y + h, green());
         String l = font.plainSubstrByWidth(label, w - 2);
         text(g, l, x + (w - font.width(l)) / 2, y + (h - 8) / 2, fg);
     }
