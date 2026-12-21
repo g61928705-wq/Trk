@@ -11,6 +11,7 @@ import org.lwjgl.glfw.GLFW;
 public class MeuPlayerClient implements ClientModInitializer {
     public static KeyMapping OPEN_KEY;
     public static KeyMapping PAUSE_KEY;
+    public static KeyMapping NEXT_KEY;
 
     @Override
     public void onInitializeClient() {
@@ -33,12 +34,21 @@ public class MeuPlayerClient implements ClientModInitializer {
                 GLFW.GLFW_KEY_J,
                 KeyMapping.Category.MISC
         ));
+        KeyMapping nextKey = NEXT_KEY = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.meuplayer.next",
+                InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_K,
+                KeyMapping.Category.MISC
+        ));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openKey.consumeClick()) {
                 if (client.screen == null) {
                     client.setScreen(new MusicScreen());
                 }
+            }
+            while (nextKey.consumeClick()) {
+                if (client.screen == null) MusicPlayer.INSTANCE.next();
             }
             while (pauseKey.consumeClick()) {
                 if (client.screen == null) MusicPlayer.INSTANCE.togglePause();

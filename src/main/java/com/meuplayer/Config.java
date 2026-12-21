@@ -33,6 +33,9 @@ public class Config {
     public boolean bold = false;
     public boolean welcome = true; // tela "Bem-vindo, meu nobre" ao abrir o menu
     public int sort = 0;       // 0 = A-Z, 1 = Z-A, 2 = ordem original da playlist
+    public float volume = 0.7f;
+    public boolean shuffle = false;
+    public boolean repeat = false;
     public int bg = 0; // -1 = fundo padrao desenhado; 0..12 = imagens
 
     private Path file;
@@ -50,6 +53,9 @@ public class Config {
                     bold = c.bold;
                     welcome = c.welcome;
                     sort = c.sort;
+                    volume = c.volume;
+                    shuffle = c.shuffle;
+                    repeat = c.repeat;
                 }
             } catch (Exception ignored) {
             }
@@ -59,6 +65,10 @@ public class Config {
         if (size < 0 || size > 2) size = 1;
         if (textColor < 0 || textColor >= TEXT_COLORS.length) textColor = 0;
         if (sort < 0 || sort > 2) sort = 0;
+        if (!(volume >= 0f && volume <= 1f)) volume = 0.7f;
+        MusicPlayer.INSTANCE.setVolume(volume);
+        MusicPlayer.INSTANCE.setShuffle(shuffle);
+        MusicPlayer.INSTANCE.setRepeat(repeat);
     }
 
     /** Preferencias da conta logada (se tiver) valem mais que as gerais. */

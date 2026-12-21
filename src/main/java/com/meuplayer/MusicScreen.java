@@ -47,6 +47,10 @@ public class MusicScreen extends Screen {
     // lembra a selecao entre aberturas do menu
     private static String selName = null;          // null = todas as musicas
     private static String targetPlaylist = "Favoritas";
+    private static String query = "";             // texto da busca
+    private static boolean refocusSearch = false;
+    private boolean pendingRebuild = false;
+    private EditBox searchBox;
     private static int filter = 0;                 // 0 = tudo, 1 = normais, 2 = speed up / grave
     private static boolean regMode = false;        // tela de login: false = entrar, true = criar conta
     private static final Map<String, Boolean> spedCache = new HashMap<>();
@@ -82,10 +86,11 @@ public class MusicScreen extends Screen {
 
     private boolean settings = false;
     private boolean listening = false;
-    private int listenWhich = 1; // 1 = tecla de abrir, 2 = tecla de pausar
+    private int listenWhich = 1; // 1 = abrir, 2 = pausar, 3 = proxima musica
     private final boolean[] heldAtStart = new boolean[GLFW.GLFW_KEY_LAST + 1];
     private static final String LBL_OPEN = "Tecla para abrir o menu:";
     private static final String LBL_PAUSE = "Tecla para pausar a música:";
+    private static final String LBL_NEXT = "Tecla para a próxima música:";
     private int sKeyX, sKeyY, sKeyW, sSwX, sSwY, sThX, sThY, sThW, sThH;
     private static final int SW = 14, SW_GAP = 5, TH_GAP = 4;
 
@@ -156,7 +161,7 @@ public class MusicScreen extends Screen {
         mainX = x0 + SIDE_W;
         mainW = pw - SIDE_W;
         by = y0 + ph - BOT_H;
-        listTop = y0 + 64;
+        listTop = y0 + 82;
         perPage = Math.max(1, (by - 16 - listTop) / ROW_H);
 
         names = pl.names();
@@ -247,6 +252,23 @@ public class MusicScreen extends Screen {
             page = 0;
             rebuildWidgets();
         });
+
+        // ---- busca por nome
+        searchBox = new EditBox(font, mainX + 10, y0 + 64, mainW - 20, 14, Component.empty());
+        searchBox.setMaxLength(40);
+        searchBox.setValue(query);
+        searchBox.setResponder(v -> {
+            if (v.equals(query)) return;
+            query = v;
+            page = 0;
+            refocusSearch = true;
+            pendingRebuild = true;
+        });
+        addWidget(searchBox);
+        if (refocusSearch) {
+            setFocused(searchBox);
+            refocusSearch = false;
+        }
 
         // ---- linhas de musicas
         int start = page * perPage;
@@ -428,7 +450,7 @@ public class MusicScreen extends Screen {
 
     private String keyName(int which) {
         if (listening && listenWhich == which) return "Aperte uma tecla...";
-        KeyMapping k = which == 1 ? MeuPlayerClient.OPEN_KEY : MeuPlayerClient.PAUSE_KEY;
+        KeyMapping k = which == 1 ? MeuPlayerClient.OPEN_KEY : which == 2 ? MeuPlayerClient.PAUSE_KEY : MeuPlayerClient.NEXT_KEY;
         return k == null ? "?" : k.getTranslatedKeyMessage().getString();
     }
 
@@ -442,7 +464,7 @@ public class MusicScreen extends Screen {
         sTop = y0 + 48;
         // aba Geral
         sKeyY = sTop;
-        sKeyX = mainX + 10 + Math.max(font.width(LBL_OPEN), font.width(LBL_PAUSE)) + 8;
+        sKeyX = mainX + 10 + Math.max(font.width(LBL_NEXT), Math.max(font.width(LBL_OPEN), font.width(LBL_PAUSE))) + 8;
         sKeyW = font.width("Aperte uma tecla...") + 16;
         szW = Math.min(78, (mainW - 20 - 8) / 3);
         szX = mainX + 10;
@@ -470,7 +492,7 @@ public class MusicScreen extends Screen {
             });
         }
         if (settingsTab == 0) {
-            for (int w = 1; w <= 2; w++) {
+            for (int w = 1; w <= 3; w++) {
                 final int fw = w;
                 ghost(sKeyX, sKeyY + (w - 1) * 20, sKeyW, 16, () -> {
                     listening = !(listening && listenWhich == fw);
@@ -480,13 +502,13 @@ public class MusicScreen extends Screen {
             }
             for (int i = 0; i < 3; i++) {
                 final int fi = i;
-                ghost(szX + i * (szW + 4), sTop + 60, szW, 16, () -> {
+                ghost(szX + i * (szW + 4), sTop + 80, szW, 16, () -> {
                     Config.INSTANCE.size = fi;
                     Config.INSTANCE.save();
                     rebuildWidgets();
                 });
             }
-            ghost(mainX + 10, sTop + 84, 160, 16, () -> {
+            ghost(mainX + 10, sTop + 104, 160, 16, () -> {
                 Config.INSTANCE.welcome = !Config.INSTANCE.welcome;
                 Config.INSTANCE.save();
             });
@@ -551,7 +573,7 @@ public class MusicScreen extends Screen {
                 listening = false;
                 return;
             }
-            KeyMapping km = listenWhich == 2 ? MeuPlayerClient.PAUSE_KEY : MeuPlayerClient.OPEN_KEY;
+            KeyMapping km = listenWhich == 2 ? MeuPlayerClient.PAUSE_KEY : listenWhich == 3 ? MeuPlayerClient.NEXT_KEY : MeuPlayerClient.OPEN_KEY;
             if (km != null) {
                 km.setKey(InputConstants.Type.KEYSYM.getOrCreate(k));
                 KeyMapping.resetMapping();
@@ -582,7 +604,17 @@ public class MusicScreen extends Screen {
             }
         }
         List<Path> out = new ArrayList<>();
-        for (Path t : base) if (filter == 0 || isSped(t) == (filter == 2)) out.add(t);
+        String[] terms = norm(query).trim().split("\\s+");
+        for (Path t : base) {
+            if (!(filter == 0 || isSped(t) == (filter == 2))) continue;
+            if (!query.isBlank()) {
+                String n = norm(t.getFileName().toString());
+                boolean ok = true;
+                for (String w : terms) if (!w.isEmpty() && !n.contains(w)) { ok = false; break; }
+                if (!ok) continue;
+            }
+            out.add(t);
+        }
         int so = Config.INSTANCE.sort;
         if (so == 0 || so == 1 || selName == null) {
             final java.text.Collator col = java.text.Collator.getInstance(new java.util.Locale("pt", "BR"));
@@ -593,6 +625,21 @@ public class MusicScreen extends Screen {
             });
         }
         return out;
+    }
+
+    private static String norm(String x) {
+        String n = java.text.Normalizer.normalize(x, java.text.Normalizer.Form.NFD);
+        return n.replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT);
+    }
+
+    @Override
+    public void removed() {
+        // lembra volume, Mix e Loop para a proxima vez
+        Config.INSTANCE.volume = p.getVolume();
+        Config.INSTANCE.shuffle = p.isShuffle();
+        Config.INSTANCE.repeat = p.isRepeat();
+        Config.INSTANCE.save();
+        super.removed();
     }
 
     private void playFrom(int idx) {
@@ -738,6 +785,10 @@ public class MusicScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
+        if (pendingRebuild) {
+            pendingRebuild = false;
+            rebuildWidgets();
+        }
         super.render(g, mx, my, delta); // desenha o fundo; os botoes ficam cobertos abaixo
         if (listening) pollKey();
         boolean auth = Accounts.INSTANCE.needsAuth();
@@ -911,27 +962,27 @@ public class MusicScreen extends Screen {
         }
 
         if (settingsTab == 0) {
-            for (int w = 1; w <= 2; w++) {
+            for (int w = 1; w <= 3; w++) {
                 int ky = sKeyY + (w - 1) * 20;
-                text(g, w == 1 ? LBL_OPEN : LBL_PAUSE, mainX + 10, ky + 4, GRAY);
+                text(g, w == 1 ? LBL_OPEN : w == 2 ? LBL_PAUSE : LBL_NEXT, mainX + 10, ky + 4, GRAY);
                 boolean hk = inside(mx, my, sKeyX, ky, sKeyW, 16);
                 boolean on = listening && listenWhich == w;
                 rfill(g, sKeyX, ky, sKeyX + sKeyW, ky + 16, on ? green() : (hk ? 0xFF3A3A3A : HOVER));
                 String kn = keyName(w);
                 text(g, kn, sKeyX + (sKeyW - font.width(kn)) / 2, ky + 4, on ? onAccent() : tc());
             }
-            text(g, "Tamanho do menu", mainX + 10, sTop + 48, GRAY);
+            text(g, "Tamanho do menu", mainX + 10, sTop + 68, GRAY);
             for (int i = 0; i < 3; i++) {
                 int x = szX + i * (szW + 4);
                 boolean on = Config.INSTANCE.size == i;
-                boolean hv = inside(mx, my, x, sTop + 60, szW, 16);
-                rfill(g, x, sTop + 60, x + szW, sTop + 76, on ? green() : (hv ? 0xFF3A3A3A : HOVER));
-                g.drawString(font, SIZES[i], x + (szW - font.width(SIZES[i])) / 2, sTop + 64, on ? onAccent() : WHITE);
+                boolean hv = inside(mx, my, x, sTop + 80, szW, 16);
+                rfill(g, x, sTop + 80, x + szW, sTop + 96, on ? green() : (hv ? 0xFF3A3A3A : HOVER));
+                g.drawString(font, SIZES[i], x + (szW - font.width(SIZES[i])) / 2, sTop + 84, on ? onAccent() : WHITE);
             }
-            boolean hw = inside(mx, my, mainX + 10, sTop + 84, 160, 16);
-            rfill(g, mainX + 10, sTop + 84, mainX + 170, sTop + 100, hw ? 0xFF404040 : HOVER);
+            boolean hw = inside(mx, my, mainX + 10, sTop + 104, 160, 16);
+            rfill(g, mainX + 10, sTop + 104, mainX + 170, sTop + 120, hw ? 0xFF404040 : HOVER);
             String wl = "Boas-vindas: " + (Config.INSTANCE.welcome ? "ligada" : "desligada");
-            g.drawString(font, wl, mainX + 10 + (160 - font.width(wl)) / 2, sTop + 88, Config.INSTANCE.welcome ? green() : WHITE);
+            g.drawString(font, wl, mainX + 10 + (160 - font.width(wl)) / 2, sTop + 108, Config.INSTANCE.welcome ? green() : WHITE);
             String u = Accounts.INSTANCE.currentName();
             String acc = u == null ? "Conta: convidado" : "Conta: @" + u;
             text(g, font.plainSubstrByWidth(acc, mainW - 130), mainX + 10, sAccY + 4, GRAY);
@@ -1008,6 +1059,7 @@ public class MusicScreen extends Screen {
         rfill(g, sortX, y0 + 46, sortX + sortW, y0 + 60, hs ? 0xFF404040 : 0xCC2A2A2A);
         g.fill(sortX + 2, y0 + 59, sortX + sortW - 2, y0 + 60, green());
         text(g, sl, sortX + 7, y0 + 49, tc());
+        drawSearch(g);
 
         // destino das musicas adicionadas
         if (selName == null && !names.isEmpty()) {
@@ -1029,8 +1081,34 @@ public class MusicScreen extends Screen {
         text(g, pg, x0 + pw - 62 - font.width(pg), y0 + 12, DIM);
     }
 
+    private void drawSearch(GuiGraphics g) {
+        int sx = mainX + 10, sy = y0 + 64, sw = mainW - 20;
+        boolean foc = searchBox != null && searchBox.isFocused();
+        rfill(g, sx, sy, sx + sw, sy + 14, foc ? 0xFF2E2E2E : 0xCC202020);
+        g.fill(sx + 2, sy + 13, sx + sw - 2, sy + 14, foc ? green() : 0xFF4A4A4A);
+        String cnt = songs.size() + (songs.size() == 1 ? " música" : " músicas");
+        int cw = font.width(cnt);
+        if (query.isEmpty()) {
+            text(g, fit("Buscar música...", sw - cw - 24), sx + 6, sy + 3, DIM);
+        } else {
+            String t = query;
+            while (t.length() > 1 && font.width(t) > sw - cw - 30) t = t.substring(1);
+            text(g, t, sx + 6, sy + 3, tc());
+            if (foc && (System.currentTimeMillis() / 500) % 2 == 0) {
+                int cx = sx + 6 + font.width(t);
+                g.fill(cx, sy + 2, cx + 1, sy + 12, WHITE);
+            }
+        }
+        if (foc && query.isEmpty() && (System.currentTimeMillis() / 500) % 2 == 0) g.fill(sx + 5, sy + 2, sx + 6, sy + 12, WHITE);
+        text(g, cnt, sx + sw - 6 - cw, sy + 3, DIM);
+    }
+
     private void drawRows(GuiGraphics g, int mx, int my) {
         if (songs.isEmpty()) {
+            if (!query.isBlank()) {
+                text(g, "Nenhuma música com esse nome.", mainX + 10, listTop + 6, GRAY);
+                return;
+            }
             if (filter != 0 && !(selName == null && p.getTracks().isEmpty())) {
                 text(g, "Nenhuma música nesse filtro.", mainX + 10, listTop + 6, GRAY);
                 return;
