@@ -145,6 +145,149 @@ public class MusicScreen extends Screen {
     public MusicScreen() {
         super(Component.literal("Mod Música"));
         p.refresh();
+        if (!Config.INSTANCE.tutorialDone) tut = 0;
+    }
+
+    // ---------------------------------------------------------------- tutorial
+
+    private int tut = -1; // passo atual do tutorial (-1 = fechado)
+    private static final int TUT_STEPS = 6;
+    private static final String[] TUT_TITLE = {"Bem-vindo ao Mod Música!", "Suas playlists", "Lista de músicas",
+            "Controles", "Configurações", "Pronto!"};
+
+    private String tutText() {
+        switch (tut) {
+            case 0:
+                return "Um tutorial rápido, em 6 passos, para você conhecer o mod. Dá para pular quando quiser.";
+            case 1:
+                return "Aqui ficam Todas as músicas, as Favoritas e as playlists que você criar em + Nova playlist. Apagou sem querer? Use Restaurar apagadas.";
+            case 2:
+                return "Clique em uma música para tocar. Use a busca e os filtros no topo para achar mais rápido, e o + para guardar a música numa playlist.";
+            case 3:
+                return "Aqui ficam Mix, anterior, pausa, próxima, Loop e o volume. A barra de progresso também dá para clicar.";
+            case 4:
+                return "Mude a cor do menu e das letras, o fundo, as teclas de atalho, o temporizador para dormir e o tamanho do menu.";
+            default: {
+                String k = "M";
+                try {
+                    if (MeuPlayerClient.OPEN_KEY != null) k = MeuPlayerClient.OPEN_KEY.getTranslatedKeyMessage().getString();
+                } catch (Throwable ignored) {
+                }
+                return "Aperte " + k + " para abrir o menu quando quiser. Para rever este tutorial, vá em Configurações > Extras.";
+            }
+        }
+    }
+
+    /** {alvoX, alvoY, alvoW, alvoH (0 = sem alvo), caixaX, caixaY, caixaW, caixaH} */
+    private int[] tutGeom() {
+        int bw = Math.min(236, pw - 24);
+        int lines = font.split(Component.literal(tutText()), bw - 20).size();
+        int bh = 24 + lines * 10 + 30;
+        int tx = 0, ty = 0, tw = 0, th = 0;
+        int bx, byy;
+        switch (tut) {
+            case 1 -> {
+                tx = x0 + 2; ty = y0 + 30; tw = SIDE_W - 4; th = by - y0 - 32;
+                bx = mainX + 14; byy = y0 + 44;
+            }
+            case 2 -> {
+                tx = mainX + 4; ty = y0 + 44; tw = mainW - 8; th = by - y0 - 46;
+                bx = mainX + (mainW - bw) / 2; byy = listTop + 10;
+            }
+            case 3 -> {
+                tx = x0 + 2; ty = by; tw = pw - 4; th = BOT_H - 2;
+                bx = mainX + (mainW - bw) / 2; byy = by - bh - 12;
+            }
+            case 4 -> {
+                tx = x0 + 2; ty = by - 66; tw = SIDE_W - 4; th = 20;
+                bx = mainX + 14; byy = by - bh - 14;
+            }
+            default -> {
+                bx = x0 + (pw - bw) / 2; byy = y0 + (ph - bh) / 2;
+            }
+        }
+        return new int[]{tx, ty, tw, th, bx, byy, bw, bh};
+    }
+
+    private void tutFinish() {
+        tut = -1;
+        Config.INSTANCE.tutorialDone = true;
+        Config.INSTANCE.save();
+        rebuildWidgets();
+    }
+
+    private void tutWidgets() {
+        int[] gm = tutGeom();
+        int bx = gm[4], byy = gm[5], bw = gm[6], bh = gm[7];
+        int btnY = byy + bh - 22;
+        int nextW = 64, backW = 52, skipW = 46;
+        int nx = bx + bw - 10 - nextW;
+        ghost(nx, btnY, nextW, 16, () -> {
+            if (tut >= TUT_STEPS - 1) {
+                tutFinish();
+            } else {
+                tut++;
+                rebuildWidgets();
+            }
+        });
+        if (tut > 0) {
+            ghost(nx - 4 - backW, btnY, backW, 16, () -> {
+                tut--;
+                rebuildWidgets();
+            });
+        }
+        if (tut < TUT_STEPS - 1) ghost(bx + 10, btnY, skipW, 16, this::tutFinish);
+        // bloqueia cliques no resto do menu enquanto o tutorial esta aberto
+        ghost(x0, y0, pw, ph, () -> { });
+    }
+
+    private void drawTutorial(GuiGraphics g, int mx, int my) {
+        int[] gm = tutGeom();
+        int tx = gm[0], ty = gm[1], tw = gm[2], th = gm[3], bx = gm[4], byy = gm[5], bw = gm[6], bh = gm[7];
+        int dim = 0xB4000000;
+        if (tw > 0) {
+            g.fill(x0, y0, x0 + pw, ty, dim);
+            g.fill(x0, ty + th, x0 + pw, y0 + ph, dim);
+            g.fill(x0, ty, tx, ty + th, dim);
+            g.fill(tx + tw, ty, x0 + pw, ty + th, dim);
+            int c = green();
+            g.fill(tx, ty, tx + tw, ty + 1, c);
+            g.fill(tx, ty + th - 1, tx + tw, ty + th, c);
+            g.fill(tx, ty, tx + 1, ty + th, c);
+            g.fill(tx + tw - 1, ty, tx + tw, ty + th, c);
+        } else {
+            g.fill(x0, y0, x0 + pw, y0 + ph, dim);
+        }
+        rfill(g, bx - 1, byy - 1, bx + bw + 1, byy + bh + 1, green());
+        rfill(g, bx, byy, bx + bw, byy + bh, 0xFF181818);
+        g.fill(bx + 1, byy + 1, bx + bw - 1, byy + 3, green());
+        g.drawString(font, Component.literal(TUT_TITLE[tut]).withStyle(ChatFormatting.BOLD), bx + 10, byy + 8, green());
+        String stp = (tut + 1) + "/" + TUT_STEPS;
+        g.drawString(font, stp, bx + bw - 10 - font.width(stp), byy + 8, DIM);
+        int ly = byy + 22;
+        for (net.minecraft.util.FormattedCharSequence line : font.split(Component.literal(tutText()), bw - 20)) {
+            g.drawString(font, line, bx + 10, ly, 0xFFE8E8E8);
+            ly += 10;
+        }
+        int btnY = byy + bh - 22;
+        int nextW = 64, backW = 52, skipW = 46;
+        int nx = bx + bw - 10 - nextW;
+        boolean last = tut >= TUT_STEPS - 1;
+        boolean hn = inside(mx, my, nx, btnY, nextW, 16);
+        rfill(g, nx, btnY, nx + nextW, btnY + 16, hn ? greenHi() : green());
+        String nl = last ? "Começar" : "Próximo";
+        g.drawString(font, nl, nx + (nextW - font.width(nl)) / 2, btnY + 4, onAccent());
+        if (tut > 0) {
+            int bkx = nx - 4 - backW;
+            boolean hb = inside(mx, my, bkx, btnY, backW, 16);
+            rfill(g, bkx, btnY, bkx + backW, btnY + 16, hb ? 0xFF404040 : HOVER);
+            g.drawString(font, "Voltar", bkx + (backW - font.width("Voltar")) / 2, btnY + 4, WHITE);
+        }
+        if (!last) {
+            boolean hs = inside(mx, my, bx + 10, btnY, skipW, 16);
+            rfill(g, bx + 10, btnY, bx + 10 + skipW, btnY + 16, hs ? 0xFF404040 : HOVER);
+            g.drawString(font, "Pular", bx + 10 + (skipW - font.width("Pular")) / 2, btnY + 4, GRAY);
+        }
     }
 
     /** Musica speed up / grave? (pelo nome, ou se esta na playlist "Speed Up e Grave"). */
@@ -196,6 +339,8 @@ public class MusicScreen extends Screen {
             authWidgets();
             return;
         }
+
+        if (tut >= 0) tutWidgets();
 
         // ---- barra lateral
         int entries = 1 + names.size();
@@ -617,6 +762,11 @@ public class MusicScreen extends Screen {
                 Config.INSTANCE.autoplay = !Config.INSTANCE.autoplay;
                 Config.INSTANCE.save();
             });
+            ghost(mainX + 186, sTop + 108, mainW - 196, 16, () -> {
+                tut = 0;
+                settings = false;
+                rebuildWidgets();
+            });
             ghost(mainX + 10, sTop + 108, 170, 16, () -> {
                 if (p.playLast()) setStatus("Continuando a última música", false);
                 else setStatus("Ainda não há última música", true);
@@ -983,7 +1133,7 @@ public class MusicScreen extends Screen {
         lastFrame = nowMs;
         mouseDown = GLFW.glfwGetMouseButton(GLFW.glfwGetCurrentContext(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
         if (listening) pollKey();
-        else if (!Accounts.INSTANCE.needsAuth() && !settings) pollShortcuts();
+        else if (!Accounts.INSTANCE.needsAuth() && !settings && tut < 0) pollShortcuts();
         if (!Accounts.INSTANCE.needsAuth() && !settings) pollSpace();
         boolean auth = Accounts.INSTANCE.needsAuth();
         if (auth) pollEnter();
@@ -1027,6 +1177,9 @@ public class MusicScreen extends Screen {
             if (dt < INTRO_MS) drawIntro(g, dt);
         } else if (dt < 260) {
             g.fill(x0 - 4, y0 - 4, x0 + pw + 4, y0 + ph + 4, ((int) (255 * (1 - dt / 260.0)) & 255) << 24);
+        }
+        if (tut >= 0 && !Accounts.INSTANCE.needsAuth() && (!Config.INSTANCE.welcome || dt >= INTRO_MS)) {
+            drawTutorial(g, mx, my);
         }
     }
 
@@ -1259,6 +1412,7 @@ public class MusicScreen extends Screen {
             pill(g, mx, my, mainX + 10, sTop + 88, 170, "Aviso ao trocar: " + (Config.INSTANCE.toast ? "sim" : "não"), Config.INSTANCE.toast);
             pill(g, mx, my, mainX + 186, sTop + 88, mainW - 196, "Tocar ao abrir: " + (Config.INSTANCE.autoplay ? "sim" : "não"), Config.INSTANCE.autoplay);
             pill(g, mx, my, mainX + 10, sTop + 108, 170, "Continuar última música", true);
+            pill(g, mx, my, mainX + 186, sTop + 108, mainW - 196, "Rever tutorial", true);
             long ls = Config.INSTANCE.listenSec;
             text(g, fit("Ouvido: " + (ls / 3600) + "h " + ((ls % 3600) / 60) + "min  •  Tocadas: " + Config.INSTANCE.plays, mainW - 20), mainX + 10, sTop + 130, tc());
             text(g, "Atalhos do teclado: veja a aba Teclas", mainX + 10, sTop + 148, DIM);

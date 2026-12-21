@@ -40,6 +40,7 @@ public class Config {
     public boolean welcome = true; // tela "Bem-vindo, meu nobre" ao abrir o menu
     public int sort = 0;       // 0 = A-Z, 1 = Z-A, 2 = ordem original da playlist
     public int[] mkeys = null;        // teclas dos atalhos dentro do menu (codigos GLFW)
+    public boolean tutorialDone = false; // tutorial da primeira vez
     public boolean toast = true;      // aviso "Tocando agora" na tela do jogo
     public boolean autoplay = false;  // tocar uma musica ao entrar no jogo
     public long listenSec = 0;        // tempo total ouvido
@@ -85,6 +86,7 @@ public class Config {
                     volume = c.volume;
                     indep = c.indep;
                     toast = c.toast;
+                    tutorialDone = c.tutorialDone;
                     mkeys = (c.mkeys != null && c.mkeys.length == 11) ? c.mkeys : null;
                     autoplay = c.autoplay;
                     listenSec = Math.max(0, c.listenSec);
