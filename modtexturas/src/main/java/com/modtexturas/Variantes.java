@@ -39,7 +39,7 @@ public final class Variantes {
     public static final String PACK_DIR = "ModTexturas-Escolhas";
     public static final String[] CATS = {"Tudo", "Espadas", "Maçãs e totem", "Teia e lã", "Sons"};
     private static final String[] ORDER = {"wooden_sword", "stone_sword", "iron_sword", "golden_sword",
-            "diamond_sword", "netherite_sword", "golden_apple", "enchanted_golden_apple", "totem_of_undying",
+            "copper_sword", "diamond_sword", "netherite_sword", "golden_apple", "enchanted_golden_apple", "totem_of_undying",
             "cobweb", "white_wool", "hit", "crit"};
     /** Onde cada grupo de som vai dentro de assets/minecraft/sounds/. */
     private static final Map<String, String> SOUND_DIR = new LinkedHashMap<>();
