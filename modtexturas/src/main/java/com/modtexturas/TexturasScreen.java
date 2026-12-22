@@ -6,40 +6,54 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
- * Menu do Mod Texturas. Os botoes de verdade ficam invisiveis (so pegam o clique)
- * e todo o visual e desenhado por cima no render(), igual ao Mod Musica.
+ * Menu do Mod Texturas, no mesmo estilo do Mod Musica: barra lateral, fundo com imagem,
+ * cores configuraveis, tres tamanhos e animacoes. Os botoes de verdade ficam invisiveis
+ * (so pegam o clique) e todo o visual e desenhado por cima no render().
  */
 public class TexturasScreen extends Screen {
-    private static final int GREEN = 0xFF1ED760;
-    private static final int GREEN_HI = 0xFF3BE477;
-    private static final int PANEL = 0xFF121212;
-    private static final int SIDE = 0xFF0A0A0A;
-    private static final int TILE = 0xFF1E1E1E;
-    private static final int HOVER = 0xFF2C2C2C;
     private static final int WHITE = 0xFFFFFFFF;
     private static final int GRAY = 0xFFE2E2E2;
     private static final int DIM = 0xFFA8A8A8;
+    private static final int HOVER = 0xFF2A2A2A;
+    private static final int YEL = 0xFFFFD34D;
+    private static final int RED = 0xFFFF5555;
 
-    private static final int LIST_W = 140;
-    private static final int ROW_H = 20;
-    private static final int TILE_W = 74;
-    private static final int TILE_H = 86;
+    private static final int SIDE_W = 130;
+    private static final int SIDE_ROW = 20;
+    private static final int ROW_H = 26;
+    private static final int BOT_H = 34;
+    private static final int TILE_W = 70;
+    private static final int TILE_H = 80;
     private static final int GAP = 6;
+    private static final String[] SIZES = {"Pequeno", "Médio", "Grande"};
+    private static final String[] TABS = {"Geral", "Visual"};
+    private static final int SW = 14, SW_GAP = 5, BG_COLS = 10, BG_GAP = 4;
 
-    private static int selItem = 0;
-    private static int itemPage = 0;
-    private static int varPage = 0;
+    private static int cat = 0;
+    private static int listPage = 0;
+    private static long listAt = 0;
 
     private final Variantes V = Variantes.I;
     private final Map<String, String> pend = new LinkedHashMap<>(V.choice);
+    private final float[] rowHov = new float[64];
     private boolean pendingRebuild = false;
+    private int view = 0; // 0 lista, 1 detalhe de um item, 2 configuracoes
+    private String detailKey = null;
+    private int varPage = 0;
+    private int tab = 0;
+    private long lastFrame = System.currentTimeMillis();
+    private float frameDt = 0.016f;
+    private final long openAt = System.currentTimeMillis();
 
-    private int x0, y0, pw, ph;
-    private int rowsList, cols, rowsGrid;
+    private int x0, y0, pw, ph, mainX, mainW, by, listTop;
+    private int perPage, cols, rowsGrid;
 
     public TexturasScreen() {
         super(Component.literal("Mod Texturas"));
@@ -50,110 +64,55 @@ public class TexturasScreen extends Screen {
         return false;
     }
 
+    // ---------------------------------------------------------------- cores
+
+    private int green() {
+        return Variantes.ACCENTS[Math.max(0, Math.min(V.accent, Variantes.ACCENTS.length - 1))];
+    }
+
+    private int greenHi() {
+        int c = green();
+        int r = (c >> 16) & 255, gg = (c >> 8) & 255, b = c & 255;
+        r += (int) ((255 - r) * 0.18);
+        gg += (int) ((255 - gg) * 0.18);
+        b += (int) ((255 - b) * 0.18);
+        return 0xFF000000 | (r << 16) | (gg << 8) | b;
+    }
+
+    private int onAccent() {
+        int c = green();
+        double lum = 0.299 * ((c >> 16) & 255) + 0.587 * ((c >> 8) & 255) + 0.114 * (c & 255);
+        return lum > 150 ? 0xFF000000 : 0xFFFFFFFF;
+    }
+
+    private static int withAlpha(int rgb, int a) {
+        return ((Math.max(0, Math.min(255, a))) << 24) | (rgb & 0x00FFFFFF);
+    }
+
+    private static int hsv(float h, float sat, float v) {
+        float c = v * sat;
+        float x = c * (1 - Math.abs((h / 60f) % 2 - 1));
+        float m = v - c;
+        float r, gg, b;
+        switch ((int) (h / 60f) % 6) {
+            case 0: r = c; gg = x; b = 0; break;
+            case 1: r = x; gg = c; b = 0; break;
+            case 2: r = 0; gg = c; b = x; break;
+            case 3: r = 0; gg = x; b = c; break;
+            case 4: r = x; gg = 0; b = c; break;
+            default: r = c; gg = 0; b = x; break;
+        }
+        return 0xFF000000 | ((int) ((r + m) * 255) << 16) | ((int) ((gg + m) * 255) << 8) | (int) ((b + m) * 255);
+    }
+
+    // ---------------------------------------------------------------- utilidades
+
     private void ghost(int x, int y, int w, int h, Runnable r) {
         addRenderableWidget(Button.builder(Component.empty(), b -> r.run()).bounds(x, y, w, h).build());
     }
 
-    private Variantes.Item cur() {
-        if (V.items.isEmpty()) return null;
-        if (selItem < 0 || selItem >= V.items.size()) selItem = 0;
-        return V.items.get(selItem);
-    }
-
-    private int perPageGrid() {
-        return Math.max(1, cols * rowsGrid);
-    }
-
-    private int pendingCount() {
-        int n = 0;
-        for (Variantes.Item it : V.items) {
-            String a = V.choice.get(it.key());
-            String b = pend.get(it.key());
-            if ((a == null ? b != null : !a.equals(b))) n++;
-        }
-        return n;
-    }
-
-    @Override
-    protected void init() {
-        pw = Math.min(width - 16, 470);
-        ph = Math.min(height - 16, 300);
-        x0 = (width - pw) / 2;
-        y0 = (height - ph) / 2;
-        rowsList = Math.max(1, (ph - 34 - 30) / ROW_H);
-        int rw = pw - LIST_W - 12;
-        cols = Math.max(1, (rw + GAP) / (TILE_W + GAP));
-        rowsGrid = Math.max(1, (ph - 34 - 36 - 30) / (TILE_H + GAP));
-
-        // lista de itens
-        int pages = Math.max(1, (V.items.size() + rowsList - 1) / rowsList);
-        if (itemPage >= pages) itemPage = pages - 1;
-        for (int r = 0; r < rowsList; r++) {
-            int idx = itemPage * rowsList + r;
-            if (idx >= V.items.size()) break;
-            ghost(x0 + 4, y0 + 34 + r * ROW_H, LIST_W - 8, ROW_H, () -> {
-                selItem = idx;
-                varPage = 0;
-                pendingRebuild = true;
-            });
-        }
-        if (pages > 1) {
-            int by = y0 + ph - 24;
-            ghost(x0 + 4, by, 30, 18, () -> {
-                itemPage = (itemPage + pages - 1) % pages;
-                pendingRebuild = true;
-            });
-            ghost(x0 + LIST_W - 34, by, 30, 18, () -> {
-                itemPage = (itemPage + 1) % pages;
-                pendingRebuild = true;
-            });
-        }
-
-        // grade de variantes
-        Variantes.Item it = cur();
-        int gx = x0 + LIST_W + 8;
-        int gy = y0 + 34 + 22;
-        if (it != null) {
-            int total = it.vars.size() + 1;
-            int per = perPageGrid();
-            int gpages = Math.max(1, (total + per - 1) / per);
-            if (varPage >= gpages) varPage = gpages - 1;
-            for (int k = 0; k < per; k++) {
-                int e = varPage * per + k;
-                if (e >= total) break;
-                int cx = gx + (k % cols) * (TILE_W + GAP);
-                int cy = gy + (k / cols) * (TILE_H + GAP);
-                ghost(cx, cy, TILE_W, TILE_H, () -> {
-                    if (e == 0) pend.remove(it.key());
-                    else pend.put(it.key(), it.vars.get(e - 1).file);
-                });
-            }
-            if (gpages > 1) {
-                int by = y0 + ph - 54;
-                ghost(x0 + pw - 70, by, 30, 18, () -> {
-                    varPage = (varPage + gpages - 1) % gpages;
-                    pendingRebuild = true;
-                });
-                ghost(x0 + pw - 36, by, 30, 18, () -> {
-                    varPage = (varPage + 1) % gpages;
-                    pendingRebuild = true;
-                });
-            }
-        }
-
-        // botoes de baixo
-        int bb = y0 + ph - 26;
-        ghost(x0 + pw - 76, bb, 70, 20, this::onClose);
-        ghost(x0 + pw - 76 - 4 - 96, bb, 96, 20, () -> {
-            pend.clear();
-        });
-        ghost(x0 + pw - 76 - 4 - 96 - 4 - 80, bb, 80, 20, () -> {
-            V.requestApply(pend);
-        });
-    }
-
-    private void rfill(GuiGraphics g, int x, int y, int x2, int y2, int c) {
-        if (x2 - x < 4 || y2 - y < 4) {
+    private static void rfill(GuiGraphics g, int x, int y, int x2, int y2, int c) {
+        if (x2 - x < 3 || y2 - y < 3) {
             g.fill(x, y, x2, y2, c);
             return;
         }
@@ -161,20 +120,232 @@ public class TexturasScreen extends Screen {
         g.fill(x, y + 1, x2, y2 - 1, c);
     }
 
-    private String fit(String s, int maxW) {
-        if (font.width(s) <= maxW) return s;
-        String t = s;
-        while (t.length() > 1 && font.width(t + "…") > maxW) t = t.substring(0, t.length() - 1);
-        return t + "…";
+    private String fit(String s, int w) {
+        return font.plainSubstrByWidth(s, w);
     }
 
     private void centered(GuiGraphics g, String s, int cx, int y, int c) {
         g.drawString(font, s, cx - font.width(s) / 2, y, c);
     }
 
-    private boolean in(int mx, int my, int x, int y, int w, int h) {
+    private boolean inside(int mx, int my, int x, int y, int w, int h) {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
+
+    private List<Variantes.Item> shown() {
+        List<Variantes.Item> out = new ArrayList<>();
+        for (Variantes.Item it : V.items) if (cat == 0 || it.cat == cat) out.add(it);
+        return out;
+    }
+
+    private Variantes.Item byKey(String key) {
+        for (Variantes.Item it : V.items) if (it.key().equals(key)) return it;
+        return null;
+    }
+
+    private int pendingCount() {
+        int n = 0;
+        for (Variantes.Item it : V.items) {
+            if (!Objects.equals(V.choice.get(it.key()), pend.get(it.key()))) n++;
+        }
+        return n;
+    }
+
+    private void rebuild() {
+        pendingRebuild = true;
+    }
+
+    // ---------------------------------------------------------------- layout e cliques
+
+    @Override
+    protected void init() {
+        int sz = V.size;
+        double fwd = sz == 0 ? 0.58 : sz == 1 ? 0.78 : 0.94;
+        double fht = sz == 0 ? 0.66 : sz == 1 ? 0.80 : 0.92;
+        int capW = sz == 0 ? 440 : sz == 1 ? 580 : 820;
+        int capH = sz == 0 ? 290 : sz == 1 ? 350 : 470;
+        pw = Math.max(Math.min(width - 12, 330), Math.min((int) (width * fwd), capW));
+        ph = Math.max(Math.min(height - 12, 220), Math.min((int) (height * fht), capH));
+        x0 = (width - pw) / 2;
+        y0 = (height - ph) / 2;
+        mainX = x0 + SIDE_W;
+        mainW = pw - SIDE_W;
+        by = y0 + ph - BOT_H;
+        listTop = y0 + 46;
+        perPage = Math.max(1, (by - 22 - listTop) / ROW_H);
+        cols = Math.max(1, (mainW - 20 + GAP) / (TILE_W + GAP));
+        rowsGrid = Math.max(1, (by - 22 - listTop + GAP) / (TILE_H + GAP));
+
+        // barra lateral
+        for (int i = 0; i < Variantes.CATS.length; i++) {
+            final int ci = i;
+            ghost(x0 + 4, y0 + 40 + i * SIDE_ROW, SIDE_W - 8, SIDE_ROW, () -> {
+                cat = ci;
+                listPage = 0;
+                view = 0;
+                listAt = System.currentTimeMillis();
+                rebuild();
+            });
+        }
+        ghost(x0 + 4, by - 24, SIDE_W - 8, 20, () -> {
+            view = view == 2 ? 0 : 2;
+            listAt = System.currentTimeMillis();
+            rebuild();
+        });
+
+        // barra de baixo
+        int bb = by + 7;
+        ghost(x0 + pw - 66, bb, 60, 20, this::onClose);
+        ghost(x0 + pw - 66 - 4 - 92, bb, 92, 20, () -> pend.clear());
+        ghost(x0 + pw - 66 - 4 - 92 - 4 - 70, bb, 70, 20, () -> V.requestApply(pend));
+
+        if (view == 0) initList();
+        else if (view == 1) initDetail();
+        else initSettings();
+    }
+
+    private void initPager(int pages, boolean list) {
+        if (pages <= 1) return;
+        int py = by - 18;
+        ghost(x0 + pw - 62, py, 26, 14, () -> {
+            if (list) listPage = (listPage + pages - 1) % pages;
+            else varPage = (varPage + pages - 1) % pages;
+            listAt = System.currentTimeMillis();
+            rebuild();
+        });
+        ghost(x0 + pw - 32, py, 26, 14, () -> {
+            if (list) listPage = (listPage + 1) % pages;
+            else varPage = (varPage + 1) % pages;
+            listAt = System.currentTimeMillis();
+            rebuild();
+        });
+    }
+
+    private void drawPager(GuiGraphics g, int mx, int my, int pages, int page) {
+        if (pages <= 1) return;
+        int py = by - 18;
+        boolean h1 = inside(mx, my, x0 + pw - 62, py, 26, 14);
+        boolean h2 = inside(mx, my, x0 + pw - 32, py, 26, 14);
+        rfill(g, x0 + pw - 62, py, x0 + pw - 36, py + 14, h1 ? 0xFF404040 : 0xCC2A2A2A);
+        rfill(g, x0 + pw - 32, py, x0 + pw - 6, py + 14, h2 ? 0xFF404040 : 0xCC2A2A2A);
+        centered(g, "<", x0 + pw - 49, py + 3, WHITE);
+        centered(g, ">", x0 + pw - 19, py + 3, WHITE);
+        String s = (page + 1) + "/" + pages;
+        g.drawString(font, s, x0 + pw - 68 - font.width(s), py + 3, DIM);
+    }
+
+    private void initList() {
+        List<Variantes.Item> list = shown();
+        int pages = Math.max(1, (list.size() + perPage - 1) / perPage);
+        if (listPage >= pages) listPage = pages - 1;
+        for (int r = 0; r < perPage; r++) {
+            int idx = listPage * perPage + r;
+            if (idx >= list.size()) break;
+            Variantes.Item it = list.get(idx);
+            ghost(mainX + 6, listTop + r * ROW_H, mainW - 12, ROW_H - 2, () -> {
+                view = 1;
+                detailKey = it.key();
+                varPage = 0;
+                listAt = System.currentTimeMillis();
+                rebuild();
+            });
+        }
+        initPager(pages, true);
+    }
+
+    private int perPageGrid() {
+        return Math.max(1, cols * rowsGrid);
+    }
+
+    private void initDetail() {
+        Variantes.Item it = byKey(detailKey);
+        ghost(mainX + 10, y0 + 8, 56, 14, () -> {
+            view = 0;
+            listAt = System.currentTimeMillis();
+            rebuild();
+        });
+        if (it == null) return;
+        int total = it.vars.size() + 1;
+        int per = perPageGrid();
+        int pages = Math.max(1, (total + per - 1) / per);
+        if (varPage >= pages) varPage = pages - 1;
+        int gx = mainX + 10;
+        for (int k = 0; k < per; k++) {
+            int e = varPage * per + k;
+            if (e >= total) break;
+            int cx = gx + (k % cols) * (TILE_W + GAP);
+            int cy = listTop + (k / cols) * (TILE_H + GAP);
+            ghost(cx, cy, TILE_W, TILE_H, () -> {
+                if (e == 0) pend.remove(it.key());
+                else pend.put(it.key(), it.vars.get(e - 1).file);
+            });
+        }
+        initPager(pages, false);
+    }
+
+    // posicoes das configuracoes
+    private int tabX(int i) {
+        return mainX + 10 + i * 64;
+    }
+
+    private int bgTileW() {
+        return (mainW - 20 - (BG_COLS - 1) * BG_GAP) / BG_COLS;
+    }
+
+    private int bgTileH() {
+        return bgTileW() * 5 / 8;
+    }
+
+    private int accY() {
+        return y0 + 62;
+    }
+
+    private int bgTop() {
+        return accY() + 2 * (SW + SW_GAP) + 16;
+    }
+
+    private void initSettings() {
+        for (int i = 0; i < TABS.length; i++) {
+            final int ti = i;
+            ghost(tabX(i), y0 + 28, 58, 14, () -> {
+                tab = ti;
+                rebuild();
+            });
+        }
+        if (tab == 0) {
+            for (int i = 0; i < 3; i++) {
+                final int si = i;
+                ghost(mainX + 10 + i * 76, y0 + 62, 70, 20, () -> {
+                    V.size = si;
+                    V.save();
+                    rebuild();
+                });
+            }
+        } else {
+            for (int i = 0; i < Variantes.ACCENTS.length; i++) {
+                final int ai = i;
+                int sx = mainX + 10 + (i % 10) * (SW + SW_GAP);
+                int sy = accY() + (i / 10) * (SW + SW_GAP);
+                ghost(sx, sy, SW, SW, () -> {
+                    V.accent = ai;
+                    V.save();
+                });
+            }
+            int tw = bgTileW(), th = bgTileH();
+            for (int i = -1; i < Variantes.BG_COUNT; i++) {
+                final int bi = i;
+                int k = i + 1;
+                int bx = mainX + 10 + (k % BG_COLS) * (tw + BG_GAP);
+                int byy = bgTop() + (k / BG_COLS) * (th + BG_GAP);
+                ghost(bx, byy, tw, th, () -> {
+                    V.bg = bi;
+                    V.save();
+                });
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- desenho
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
@@ -184,132 +355,274 @@ public class TexturasScreen extends Screen {
             init();
         }
         super.render(g, mx, my, delta); // os botoes ficam cobertos pelo que e desenhado abaixo
+        long nowMs = System.currentTimeMillis();
+        frameDt = Math.min(0.1f, (nowMs - lastFrame) / 1000f);
+        lastFrame = nowMs;
 
-        // fundo e moldura
-        g.fill(x0 - 2, y0 - 2, x0 + pw + 2, y0 + ph + 2, 0x66000000);
-        g.fill(x0, y0, x0 + pw, y0 + ph, PANEL);
-        g.fill(x0, y0, x0 + pw, y0 + 3, GREEN);
-        g.fill(x0, y0 + 3, x0 + LIST_W, y0 + ph, SIDE);
-
-        g.drawString(font, Component.literal("Mod Texturas").withStyle(ChatFormatting.BOLD), x0 + 10, y0 + 10, GREEN);
-        String sub = "Escolha a textura de cada item e clique em Aplicar";
-        g.drawString(font, fit(sub, pw - LIST_W - 20), x0 + LIST_W + 8, y0 + 10, DIM);
-
-        if (V.items.isEmpty()) {
-            centered(g, "Nenhuma textura dentro do mod ainda.", x0 + pw / 2, y0 + ph / 2 - 4, DIM);
+        g.fill(x0 - 4, y0 - 4, x0 + pw + 4, y0 + ph + 4, 0x30000000);
+        g.fill(x0 - 2, y0 - 2, x0 + pw + 2, y0 + ph + 2, 0x55000000);
+        // fundo
+        g.fill(x0, y0, x0 + pw, y0 + ph, 0xFF0A0A0A);
+        if (V.bg >= 0) Compat.drawBg(g, V.bg, x0, y0, pw, ph);
+        g.fill(mainX, y0, x0 + pw, by, V.bg >= 0 ? 0xB8000000 : 0x66000000);
+        g.fill(x0, y0, x0 + SIDE_W, by, V.bg >= 0 ? 0xD0000000 : 0xA6000000);
+        g.fill(x0, y0, x0 + pw, y0 + 3, green());
+        g.fillGradient(x0, y0 + 3, x0 + pw, y0 + 44, (green() & 0x00FFFFFF) | 0x48000000, green() & 0x00FFFFFF);
+        int shx = x0 + (int) ((nowMs / 14) % (pw + 120)) - 60;
+        for (int k = 0; k < 3; k++) {
+            int a = Math.max(x0, shx - 20 + k * 14), b = Math.min(x0 + pw, shx + 20 - k * 14);
+            if (a < b) g.fill(a, y0, b, y0 + 3, (0x30 + k * 0x20) << 24 | 0xFFFFFF);
         }
 
-        // lista de itens
-        int pages = Math.max(1, (V.items.size() + rowsList - 1) / rowsList);
-        for (int r = 0; r < rowsList; r++) {
-            int idx = itemPage * rowsList + r;
-            if (idx >= V.items.size()) break;
-            Variantes.Item it = V.items.get(idx);
-            int ry = y0 + 34 + r * ROW_H;
-            boolean sel = idx == selItem;
-            boolean hov = in(mx, my, x0 + 4, ry, LIST_W - 8, ROW_H);
-            if (sel) rfill(g, x0 + 4, ry, x0 + LIST_W - 4, ry + ROW_H - 2, 0xFF262626);
-            else if (hov) rfill(g, x0 + 4, ry, x0 + LIST_W - 4, ry + ROW_H - 2, 0xFF181818);
-            if (sel) g.fill(x0 + 4, ry + 2, x0 + 6, ry + ROW_H - 4, GREEN);
-            boolean changed = !java.util.Objects.equals(V.choice.get(it.key()), pend.get(it.key()));
-            boolean on = pend.get(it.key()) != null;
-            String nm = fit(it.nome, LIST_W - 34);
-            g.drawString(font, nm, x0 + 12, ry + 5, sel ? WHITE : GRAY);
-            if (on) g.fill(x0 + LIST_W - 16, ry + 7, x0 + LIST_W - 10, ry + 13, changed ? 0xFFFFD34D : GREEN);
-        }
-        if (pages > 1) {
-            int by = y0 + ph - 24;
-            boolean h1 = in(mx, my, x0 + 4, by, 30, 18);
-            boolean h2 = in(mx, my, x0 + LIST_W - 34, by, 30, 18);
-            rfill(g, x0 + 4, by, x0 + 34, by + 18, h1 ? HOVER : TILE);
-            rfill(g, x0 + LIST_W - 34, by, x0 + LIST_W - 4, by + 18, h2 ? HOVER : TILE);
-            centered(g, "<", x0 + 19, by + 5, WHITE);
-            centered(g, ">", x0 + LIST_W - 19, by + 5, WHITE);
-            centered(g, (itemPage + 1) + "/" + pages, x0 + LIST_W / 2, by + 5, DIM);
-        }
+        drawSidebar(g, mx, my);
+        if (view == 0) drawList(g, mx, my);
+        else if (view == 1) drawDetail(g, mx, my);
+        else drawSettings(g, mx, my);
+        drawBottom(g, mx, my);
 
-        // grade de variantes
-        Variantes.Item it = cur();
-        int gx = x0 + LIST_W + 8;
-        int gy = y0 + 34 + 22;
-        if (it != null) {
-            g.drawString(font, Component.literal(it.nome).withStyle(ChatFormatting.BOLD), gx, y0 + 34 + 4, WHITE);
-            String tp = it.tipo.equals("block") ? "bloco" : "item";
-            String info = tp + " · " + it.vars.size() + (it.vars.size() == 1 ? " opção" : " opções");
-            g.drawString(font, info, x0 + pw - 8 - font.width(info), y0 + 34 + 4, DIM);
+        int bc = (green() & 0x00FFFFFF) | 0x88000000;
+        g.fill(x0, y0 + 3, x0 + 1, y0 + ph, bc);
+        g.fill(x0 + pw - 1, y0 + 3, x0 + pw, y0 + ph, bc);
+        g.fill(x0, y0 + ph - 1, x0 + pw, y0 + ph, bc);
+        long dt = nowMs - openAt;
+        if (dt < 260) {
+            g.fill(x0 - 4, y0 - 4, x0 + pw + 4, y0 + ph + 4, ((int) (255 * (1 - dt / 260.0)) & 255) << 24);
+        }
+    }
 
-            int total = it.vars.size() + 1;
-            int per = perPageGrid();
-            int gpages = Math.max(1, (total + per - 1) / per);
-            String atual = V.choice.get(it.key());
-            String escolhida = pend.get(it.key());
-            for (int k = 0; k < per; k++) {
-                int e = varPage * per + k;
-                if (e >= total) break;
-                int cx = gx + (k % cols) * (TILE_W + GAP);
-                int cy = gy + (k / cols) * (TILE_H + GAP);
-                String file = e == 0 ? null : it.vars.get(e - 1).file;
-                boolean picked = java.util.Objects.equals(file, escolhida);
-                boolean applied = java.util.Objects.equals(file, atual);
-                boolean hov = in(mx, my, cx, cy, TILE_W, TILE_H);
-                if (picked) rfill(g, cx - 1, cy - 1, cx + TILE_W + 1, cy + TILE_H + 1, GREEN);
-                rfill(g, cx + (picked ? 1 : 0), cy + (picked ? 1 : 0),
-                        cx + TILE_W - (picked ? 1 : 0), cy + TILE_H - (picked ? 1 : 0), hov ? HOVER : TILE);
-                int ax = cx + (TILE_W - 56) / 2;
-                int ay = cy + 6;
-                g.fill(ax, ay, ax + 56, ay + 56, 0xFF0C0C0C);
-                String name;
-                if (e == 0) {
-                    centered(g, "Original", cx + TILE_W / 2, ay + 24, DIM);
-                    name = "Padrão";
+    private void drawSidebar(GuiGraphics g, int mx, int my) {
+        rfill(g, x0 + 10, y0 + 8, x0 + 22, y0 + 20, green());
+        g.fill(x0 + 13, y0 + 11, x0 + 19, y0 + 17, onAccent());
+        g.fill(x0 + 15, y0 + 13, x0 + 17, y0 + 15, green());
+        g.drawString(font, Component.literal("Mod Texturas").withStyle(ChatFormatting.BOLD), x0 + 27, y0 + 10, green());
+        g.drawString(font, V.items.size() + " itens e sons", x0 + 10, y0 + 24, DIM);
+        g.fill(x0 + 10, y0 + 35, x0 + SIDE_W - 10, y0 + 36, 0x22FFFFFF);
+
+        for (int i = 0; i < Variantes.CATS.length; i++) {
+            int ry = y0 + 40 + i * SIDE_ROW;
+            boolean sel = view != 2 && cat == i;
+            boolean hov = inside(mx, my, x0 + 4, ry, SIDE_W - 8, SIDE_ROW);
+            if (sel) rfill(g, x0 + 4, ry, x0 + SIDE_W - 4, ry + SIDE_ROW - 2, 0xFF262626);
+            else if (hov) rfill(g, x0 + 4, ry, x0 + SIDE_W - 4, ry + SIDE_ROW - 2, 0xFF181818);
+            if (sel) g.fill(x0 + 4, ry + 2, x0 + 6, ry + SIDE_ROW - 4, green());
+            g.drawString(font, Variantes.CATS[i], x0 + 12, ry + 5, sel ? WHITE : GRAY);
+        }
+        boolean hs = inside(mx, my, x0 + 4, by - 24, SIDE_W - 8, 20);
+        boolean on = view == 2;
+        if (on) rfill(g, x0 + 4, by - 24, x0 + SIDE_W - 4, by - 4, 0xFF262626);
+        else if (hs) rfill(g, x0 + 4, by - 24, x0 + SIDE_W - 4, by - 4, 0xFF181818);
+        g.drawString(font, "Configurações", x0 + 12, by - 18, on ? green() : GRAY);
+    }
+
+    private void drawThumb(GuiGraphics g, Variantes.Item it, String file, int x, int y, int sz) {
+        if (file == null) {
+            float h = (it.nome.hashCode() & 0x7fffffff) % 360;
+            g.fillGradient(x, y, x + sz, y + sz, hsv(h, 0.35f, 0.55f), hsv((h + 55) % 360, 0.45f, 0.28f));
+            String L = it.nome.substring(0, 1).toUpperCase();
+            g.drawString(font, L, x + (sz - font.width(L)) / 2, y + (sz - 8) / 2, 0xCCFFFFFF);
+            return;
+        }
+        g.fill(x, y, x + sz, y + sz, 0xFF0C0C0C);
+        Variantes.Var v = null;
+        for (Variantes.Var q : it.vars) if (q.file.equals(file)) v = q;
+        if (v == null) return;
+        if (it.isSound()) {
+            drawBars(g, x + 3, y + sz - 3, sz - 6, green(), false);
+            return;
+        }
+        int inner = sz - 4;
+        float f = Math.min(inner / (float) v.fw, inner / (float) v.fh);
+        if (f >= 1f) f = (int) f;
+        int dw = Math.max(1, Math.round(v.fw * f)), dh = Math.max(1, Math.round(v.fh * f));
+        Compat.drawImage(g, v.texPath, x + (sz - dw) / 2, y + (sz - dh) / 2, dw, dh, v.fw, v.fh, v.w, v.h);
+    }
+
+    /** Barrinhas de som (parecem um equalizador). */
+    private void drawBars(GuiGraphics g, int x, int base, int w, int c, boolean anim) {
+        int n = Math.max(3, Math.min(9, w / 4));
+        long tm = System.currentTimeMillis();
+        for (int b = 0; b < n; b++) {
+            int maxH = Math.max(6, w - 4);
+            int h;
+            if (anim) h = 3 + (int) (Math.abs(Math.sin(tm / 170.0 + b * 1.3)) * (maxH - 3));
+            else h = 3 + (int) (Math.abs(Math.sin(b * 1.9 + 0.7)) * (maxH - 3));
+            int bx = x + b * (w / n);
+            g.fill(bx, base - h, bx + Math.max(2, w / n - 2), base, c);
+        }
+    }
+
+    private void drawList(GuiGraphics g, int mx, int my) {
+        List<Variantes.Item> list = shown();
+        g.drawString(font, Component.literal(Variantes.CATS[cat]).withStyle(ChatFormatting.BOLD), mainX + 10, y0 + 10, WHITE);
+        String count = list.size() + (list.size() == 1 ? " item" : " itens");
+        g.drawString(font, count, mainX + 10, y0 + 28, GRAY);
+        String hint = "Toque num item para ver as opções";
+        if (font.width(hint) < mainW - 20 - font.width(count) - 12) {
+            g.drawString(font, hint, x0 + pw - 10 - font.width(hint), y0 + 28, DIM);
+        }
+        if (list.isEmpty()) {
+            centered(g, "Nada por aqui ainda.", mainX + mainW / 2, y0 + ph / 2 - 4, DIM);
+            return;
+        }
+        int pages = Math.max(1, (list.size() + perPage - 1) / perPage);
+        for (int r = 0; r < perPage; r++) {
+            int idx = listPage * perPage + r;
+            if (idx >= list.size()) break;
+            Variantes.Item it = list.get(idx);
+            int ry = listTop + r * ROW_H;
+            float prog = Math.max(0f, Math.min(1f, (System.currentTimeMillis() - listAt - r * 26L) / 220f));
+            float ease = prog * (2 - prog);
+            int off = (int) ((1 - ease) * 18);
+            int al = (int) (ease * 255);
+            if (al < 4) continue;
+            boolean hov = inside(mx, my, mainX + 6, ry, mainW - 12, ROW_H - 2);
+            if (r < rowHov.length) rowHov[r] += ((hov ? 1f : 0f) - rowHov[r]) * Math.min(1f, frameDt * 14f);
+            float hv = r < rowHov.length ? rowHov[r] : (hov ? 1f : 0f);
+            int rx = mainX + 6 + off;
+            rfill(g, rx, ry, x0 + pw - 6 + off, ry + ROW_H - 2, withAlpha(0xFFFFFF, (int) ((0x10 + 0x28 * hv) * ease)));
+            if (hv > 0.05f) g.fill(rx, ry + 2, rx + 2, ry + ROW_H - 4, withAlpha(green(), (int) (hv * 255 * ease)));
+            String pf = pend.get(it.key());
+            drawThumb(g, it, pf, rx + 6, ry + 2, 20);
+            g.drawString(font, fit(it.nome, mainW - 130), rx + 32, ry + 4, withAlpha(0xFFFFFF, al));
+            String sub;
+            Variantes.Var pv = pf == null ? null : V.findVar(it.key(), pf);
+            if (pf == null) sub = "Original";
+            else {
+                sub = pv != null ? pv.label : pf;
+            }
+            boolean changed = !Objects.equals(V.choice.get(it.key()), pf);
+            int sc = pf == null ? DIM : (changed ? YEL : green());
+            g.drawString(font, fit(sub, mainW - 130), rx + 32, ry + 14, withAlpha(sc, al));
+            String n = it.vars.size() + (it.vars.size() == 1 ? " opção" : " opções");
+            g.drawString(font, n, x0 + pw - 14 - font.width(n) + off, ry + 8, withAlpha(0xA8A8A8, al));
+        }
+        drawPager(g, mx, my, pages, listPage);
+    }
+
+    private void drawDetail(GuiGraphics g, int mx, int my) {
+        Variantes.Item it = byKey(detailKey);
+        boolean hb = inside(mx, my, mainX + 10, y0 + 8, 56, 14);
+        rfill(g, mainX + 10, y0 + 8, mainX + 66, y0 + 22, hb ? 0xFF404040 : 0xCC2A2A2A);
+        g.drawString(font, "< Voltar", mainX + 10 + (56 - font.width("< Voltar")) / 2, y0 + 11, WHITE);
+        if (it == null) return;
+        g.drawString(font, Component.literal(fit(it.nome, mainW - 90)).withStyle(ChatFormatting.BOLD), mainX + 74, y0 + 11, WHITE);
+        String info = it.vars.size() + (it.vars.size() == 1 ? " opção" : " opções") + " · toque para escolher";
+        g.drawString(font, fit(info, mainW - 20), mainX + 10, y0 + 28, GRAY);
+
+        int total = it.vars.size() + 1;
+        int per = perPageGrid();
+        int pages = Math.max(1, (total + per - 1) / per);
+        String atual = V.choice.get(it.key());
+        String escolhida = pend.get(it.key());
+        int gx = mainX + 10;
+        for (int k = 0; k < per; k++) {
+            int e = varPage * per + k;
+            if (e >= total) break;
+            int cx = gx + (k % cols) * (TILE_W + GAP);
+            int cy = listTop + (k / cols) * (TILE_H + GAP);
+            float prog = Math.max(0f, Math.min(1f, (System.currentTimeMillis() - listAt - k * 30L) / 220f));
+            float ease = prog * (2 - prog);
+            if (ease < 0.05f) continue;
+            int dy = (int) ((1 - ease) * 10);
+            cy += dy;
+            String file = e == 0 ? null : it.vars.get(e - 1).file;
+            boolean picked = Objects.equals(file, escolhida);
+            boolean applied = Objects.equals(file, atual);
+            boolean hov = inside(mx, my, cx, cy, TILE_W, TILE_H);
+            if (picked) rfill(g, cx - 1, cy - 1, cx + TILE_W + 1, cy + TILE_H + 1, green());
+            int o = picked ? 1 : 0;
+            rfill(g, cx + o, cy + o, cx + TILE_W - o, cy + TILE_H - o, hov ? 0xE03A3A3A : 0xD01E1E1E);
+            int ax = cx + (TILE_W - 52) / 2, ay = cy + 6;
+            String name;
+            if (e == 0) {
+                g.fill(ax, ay, ax + 52, ay + 52, 0xFF0C0C0C);
+                centered(g, "Original", cx + TILE_W / 2, ay + 22, DIM);
+                name = "Padrão";
+            } else {
+                Variantes.Var v = it.vars.get(e - 1);
+                g.fill(ax, ay, ax + 52, ay + 52, 0xFF0C0C0C);
+                if (it.isSound()) {
+                    drawBars(g, ax + 6, ay + 46, 40, picked || hov ? greenHi() : green(), picked || hov);
                 } else {
-                    Variantes.Var v = it.vars.get(e - 1);
-                    int s = Math.min(52 / Math.max(1, v.w), 52 / Math.max(1, v.h));
-                    int dw, dh;
-                    if (s >= 1) {
-                        dw = v.w * s;
-                        dh = v.h * s;
-                    } else {
-                        float f = Math.min(52f / v.w, 52f / v.h);
-                        dw = Math.max(1, Math.round(v.w * f));
-                        dh = Math.max(1, Math.round(v.h * f));
-                    }
-                    Compat.drawImage(g, v.texPath, ax + (56 - dw) / 2, ay + (56 - dh) / 2, dw, dh, v.w, v.h);
-                    name = v.label;
+                    float f = Math.min(48f / v.fw, 48f / v.fh);
+                    if (f >= 1f) f = (int) f;
+                    int dw = Math.max(1, Math.round(v.fw * f)), dh = Math.max(1, Math.round(v.fh * f));
+                    Compat.drawImage(g, v.texPath, ax + (52 - dw) / 2, ay + (52 - dh) / 2, dw, dh, v.fw, v.fh, v.w, v.h);
                 }
-                centered(g, fit(name, TILE_W - 6), cx + TILE_W / 2, cy + 66, picked ? WHITE : GRAY);
-                if (applied) centered(g, "em uso", cx + TILE_W / 2, cy + 76, GREEN);
-                else if (picked) centered(g, "escolhida", cx + TILE_W / 2, cy + 76, 0xFFFFD34D);
+                name = v.label;
             }
-            if (gpages > 1) {
-                int by = y0 + ph - 54;
-                boolean h1 = in(mx, my, x0 + pw - 70, by, 30, 18);
-                boolean h2 = in(mx, my, x0 + pw - 36, by, 30, 18);
-                rfill(g, x0 + pw - 70, by, x0 + pw - 40, by + 18, h1 ? HOVER : TILE);
-                rfill(g, x0 + pw - 36, by, x0 + pw - 6, by + 18, h2 ? HOVER : TILE);
-                centered(g, "<", x0 + pw - 55, by + 5, WHITE);
-                centered(g, ">", x0 + pw - 21, by + 5, WHITE);
-                g.drawString(font, (varPage + 1) + "/" + gpages, x0 + pw - 76 - font.width((varPage + 1) + "/" + gpages), by + 5, DIM);
+            centered(g, fit(name, TILE_W - 6), cx + TILE_W / 2, cy + 62, picked ? WHITE : GRAY);
+            if (applied) centered(g, "em uso", cx + TILE_W / 2, cy + 71, green());
+            else if (picked) centered(g, "escolhida", cx + TILE_W / 2, cy + 71, YEL);
+        }
+        drawPager(g, mx, my, pages, varPage);
+    }
+
+    private void drawSettings(GuiGraphics g, int mx, int my) {
+        g.drawString(font, Component.literal("Configurações").withStyle(ChatFormatting.BOLD), mainX + 10, y0 + 10, WHITE);
+        for (int i = 0; i < TABS.length; i++) {
+            boolean on = tab == i;
+            boolean hv = inside(mx, my, tabX(i), y0 + 28, 58, 14);
+            rfill(g, tabX(i), y0 + 28, tabX(i) + 58, y0 + 42, on ? green() : (hv ? 0xFF3A3A3A : HOVER));
+            g.drawString(font, TABS[i], tabX(i) + (58 - font.width(TABS[i])) / 2, y0 + 31, on ? onAccent() : WHITE);
+        }
+        if (tab == 0) {
+            g.drawString(font, "Tamanho do menu", mainX + 10, y0 + 50, GRAY);
+            for (int i = 0; i < 3; i++) {
+                int bx = mainX + 10 + i * 76;
+                boolean on = V.size == i;
+                boolean hv = inside(mx, my, bx, y0 + 62, 70, 20);
+                rfill(g, bx, y0 + 62, bx + 70, y0 + 82, on ? green() : (hv ? 0xFF404040 : HOVER));
+                g.drawString(font, SIZES[i], bx + (70 - font.width(SIZES[i])) / 2, y0 + 68, on ? onAccent() : WHITE);
+            }
+            g.drawString(font, fit("Tecla para abrir: U (mude em Opções > Controles)", mainW - 20), mainX + 10, y0 + 96, DIM);
+            g.drawString(font, fit("As escolhas ficam salvas e voltam sozinhas.", mainW - 20), mainX + 10, y0 + 110, DIM);
+            g.drawString(font, fit("Pack gerado: resourcepacks/" + Variantes.PACK_DIR, mainW - 20), mainX + 10, y0 + 124, DIM);
+        } else {
+            g.drawString(font, "Cor do menu", mainX + 10, y0 + 50, GRAY);
+            for (int i = 0; i < Variantes.ACCENTS.length; i++) {
+                int sx = mainX + 10 + (i % 10) * (SW + SW_GAP);
+                int sy = accY() + (i / 10) * (SW + SW_GAP);
+                boolean on = V.accent == i;
+                if (on) rfill(g, sx - 2, sy - 2, sx + SW + 2, sy + SW + 2, WHITE);
+                rfill(g, sx, sy, sx + SW, sy + SW, Variantes.ACCENTS[i]);
+            }
+            g.drawString(font, "Fundo", mainX + 10, bgTop() - 12, GRAY);
+            int tw = bgTileW(), th = bgTileH();
+            for (int i = -1; i < Variantes.BG_COUNT; i++) {
+                int k = i + 1;
+                int bx = mainX + 10 + (k % BG_COLS) * (tw + BG_GAP);
+                int byy = bgTop() + (k / BG_COLS) * (th + BG_GAP);
+                boolean on = V.bg == i;
+                if (on) g.fill(bx - 2, byy - 2, bx + tw + 2, byy + th + 2, green());
+                if (i < 0) {
+                    g.fill(bx, byy, bx + tw, byy + th, 0xFF1A1A1A);
+                    g.fill(bx + 2, byy + th / 2, bx + tw - 2, byy + th / 2 + 1, DIM);
+                } else {
+                    Compat.drawBg(g, i, bx, byy, tw, th);
+                }
             }
         }
+    }
 
-        // barra de baixo
-        int bb = y0 + ph - 26;
+    private void drawBottom(GuiGraphics g, int mx, int my) {
+        g.fill(x0, by, x0 + pw, y0 + ph, 0xE6101010);
+        g.fill(x0, by, x0 + pw, by + 1, 0x22FFFFFF);
+        int bb = by + 7;
         int n = pendingCount();
-        int ax = x0 + pw - 76 - 4 - 96 - 4 - 80;
+        int ax = x0 + pw - 66 - 4 - 92 - 4 - 70;
         String st = n == 0 ? "Nada pendente" : n + (n == 1 ? " pendente" : " pendentes");
-        g.drawString(font, fit(st, ax - (x0 + LIST_W + 8) - 6), x0 + LIST_W + 8, bb + 6, n == 0 ? DIM : 0xFFFFD34D);
-
-        boolean ha = in(mx, my, ax, bb, 80, 20);
-        rfill(g, ax, bb, ax + 80, bb + 20, n == 0 ? 0xFF2A2A2A : (ha ? GREEN_HI : GREEN));
-        centered(g, "Aplicar", ax + 40, bb + 6, n == 0 ? DIM : 0xFF000000);
-        int rx = x0 + pw - 76 - 4 - 96;
-        boolean hr = in(mx, my, rx, bb, 96, 20);
-        rfill(g, rx, bb, rx + 96, bb + 20, hr ? 0xFF404040 : HOVER);
-        centered(g, "Tudo original", rx + 48, bb + 6, WHITE);
-        int fx = x0 + pw - 76;
-        boolean hf = in(mx, my, fx, bb, 70, 20);
-        rfill(g, fx, bb, fx + 70, bb + 20, hf ? 0xFF404040 : HOVER);
-        centered(g, "Fechar", fx + 35, bb + 6, WHITE);
+        g.drawString(font, fit(st, ax - (x0 + 10) - 6), x0 + 10, bb + 6, n == 0 ? DIM : YEL);
+        boolean ha = inside(mx, my, ax, bb, 70, 20);
+        rfill(g, ax, bb, ax + 70, bb + 20, n == 0 ? 0xFF2A2A2A : (ha ? greenHi() : green()));
+        centered(g, "Aplicar", ax + 35, bb + 6, n == 0 ? DIM : onAccent());
+        int rx = x0 + pw - 66 - 4 - 92;
+        boolean hr = inside(mx, my, rx, bb, 92, 20);
+        rfill(g, rx, bb, rx + 92, bb + 20, hr ? 0xFF404040 : HOVER);
+        centered(g, "Tudo original", rx + 46, bb + 6, WHITE);
+        int fx = x0 + pw - 66;
+        boolean hf = inside(mx, my, fx, bb, 60, 20);
+        rfill(g, fx, bb, fx + 60, bb + 20, hf ? 0xFF404040 : HOVER);
+        centered(g, "Fechar", fx + 30, bb + 6, WHITE);
     }
 }

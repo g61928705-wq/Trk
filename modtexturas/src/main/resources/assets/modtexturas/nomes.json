@@ -59,5 +59,10 @@
   "gold_block": "Bloco de ouro",
   "iron_block": "Bloco de ferro",
   "obsidian": "Obsidiana",
-  "tnt_side": "TNT (lado)"
+  "tnt_side": "TNT (lado)",
+  "enchanted_golden_apple": "Maçã dourada encantada",
+  "cobweb": "Teia",
+  "white_wool": "Lã branca",
+  "hit": "Som do hit",
+  "crit": "Som do crítico"
 }

@@ -19,9 +19,14 @@ public final class Compat {
 
     private static final Map<String, ResourceLocation> CACHE = new HashMap<>();
 
-    public static void drawImage(GuiGraphics g, String path, int x, int y, int w, int h, int tw, int th) {
+    public static void drawImage(GuiGraphics g, String path, int x, int y, int w, int h, int rw, int rh, int tw, int th) {
         ResourceLocation id = CACHE.computeIfAbsent(path, p -> ResourceLocation.fromNamespaceAndPath("modtexturas", p));
-        g.blit(RenderType::guiTextured, id, x, y, 0f, 0f, w, h, tw, th, tw, th);
+        g.blit(RenderType::guiTextured, id, x, y, 0f, 0f, w, h, rw, rh, tw, th);
+    }
+
+    /** Fundo 800x500 do menu (mesmas imagens do Mod Musica). */
+    public static void drawBg(GuiGraphics g, int idx, int x, int y, int w, int h) {
+        drawImage(g, "textures/gui/bg" + idx + ".png", x, y, w, h, 800, 500, 800, 500);
     }
 
     public static KeyMapping newKey(String name, int code) {

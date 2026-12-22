@@ -2,6 +2,7 @@ package com.modtexturas;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
@@ -14,7 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -23,41 +24,66 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 /**
- * Le as texturas que vem dentro do mod, guarda o que o jogador escolheu e gera o resource pack
- * "ModTexturas-Escolhas" (na pasta resourcepacks) com as imagens escolhidas.
+ * Le as texturas e sons que vem dentro do mod, guarda o que o jogador escolheu e gera o resource pack
+ * "ModTexturas-Escolhas" (na pasta resourcepacks) com as opcoes escolhidas.
  *
- * Onde colocar as imagens no mod:
- *   assets/modtexturas/textures/variantes/item/golden_apple/azul.png
- *   assets/modtexturas/textures/variantes/block/stone/rachada.png
- * (pasta "item" ou "block", depois o nome da textura do Minecraft, depois uma imagem por opcao)
+ * Onde colocar as opcoes no mod (assets/modtexturas/):
+ *   textures/variantes/item/golden_apple/azul.png     troca a textura item/golden_apple
+ *   textures/variantes/block/cobweb/teia.png          troca a textura block/cobweb
+ *   sons/hit/nome/hit1.ogg (hit2, hit3)               troca o som do hit (sounds/damage/hitN.ogg)
+ *   sons/crit/nome/crit1.ogg (crit2, crit3)           troca o som de critico
  */
 public final class Variantes {
     public static final Variantes I = new Variantes();
 
     public static final String PACK_DIR = "ModTexturas-Escolhas";
+    public static final String[] CATS = {"Tudo", "Espadas", "Maçãs e totem", "Teia e lã", "Sons"};
+    private static final String[] ORDER = {"wooden_sword", "stone_sword", "iron_sword", "golden_sword",
+            "diamond_sword", "netherite_sword", "golden_apple", "enchanted_golden_apple", "totem_of_undying",
+            "cobweb", "white_wool", "hit", "crit"};
+    /** Onde cada grupo de som vai dentro de assets/minecraft/sounds/. */
+    private static final Map<String, String> SOUND_DIR = new LinkedHashMap<>();
+
+    static {
+        SOUND_DIR.put("hit", "damage");
+        SOUND_DIR.put("crit", "entity/player/attack");
+    }
 
     public static final class Var {
-        public String file;      // nome do arquivo sem .png
+        public String file;      // nome da opcao (sem .png)
         public String label;     // nome bonito
-        public int w = 16, h = 16;
+        public int w = 16, h = 16;     // tamanho da imagem
+        public int fw = 16, fh = 16;   // tamanho de um quadro (texturas animadas ficam numa tira)
         public String texPath;   // caminho da textura dentro do mod (pra desenhar no menu)
         public Path src;
+        public Path mcmeta;      // animacao (opcional)
+        public List<Path> files = new ArrayList<>(); // sons
     }
 
     public static final class Item {
-        public String tipo;      // item ou block
+        public String tipo;      // item, block ou som
         public String id;        // golden_apple
         public String nome;      // Maçã dourada
+        public int cat;          // indice em CATS
         public List<Var> vars = new ArrayList<>();
 
         public String key() {
             return tipo + "/" + id;
         }
+
+        public boolean isSound() {
+            return tipo.equals("som");
+        }
     }
 
     public final List<Item> items = new ArrayList<>();
-    /** O que esta aplicado agora: "item/golden_apple" -> "azul". Sem entrada = textura original. */
+    /** O que esta aplicado agora: "item/golden_apple" -> "azul". Sem entrada = original. */
     public final Map<String, String> choice = new LinkedHashMap<>();
+
+    // visual do menu (igual ao Mod Musica)
+    public int accent = 0;
+    public int bg = 0;
+    public int size = 1;
 
     private boolean needFirstApply = false;
     private boolean applyPending = false;
@@ -80,29 +106,60 @@ public final class Variantes {
             if (Files.exists(f)) {
                 JsonObject o = gson.fromJson(Files.readString(f, StandardCharsets.UTF_8), JsonObject.class);
                 if (o != null && o.has("escolhas")) {
-                    for (Map.Entry<String, com.google.gson.JsonElement> e : o.getAsJsonObject("escolhas").entrySet()) {
+                    for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("escolhas").entrySet()) {
                         if (findVar(e.getKey(), e.getValue().getAsString()) != null) {
                             choice.put(e.getKey(), e.getValue().getAsString());
                         }
                     }
                 }
+                if (o != null && o.has("accent")) accent = o.get("accent").getAsInt();
+                if (o != null && o.has("bg")) bg = o.get("bg").getAsInt();
+                if (o != null && o.has("size")) size = o.get("size").getAsInt();
             }
         } catch (Exception ignored) {
         }
-        // se ha escolhas mas o pack sumiu (ou e a primeira vez), gera e liga quando o jogo terminar de carregar
+        if (accent < 0 || accent >= ACCENTS.length) accent = 0;
+        if (bg < -1 || bg >= BG_COUNT) bg = 0;
+        if (size < 0 || size > 2) size = 1;
         if (!choice.isEmpty() && !Files.isDirectory(packDir())) needFirstApply = true;
     }
 
-    private void save() {
+    public static final int BG_COUNT = 28;
+    public static final int[] ACCENTS = {
+            0xFF1DB954, 0xFF3B82F6, 0xFFA855F7, 0xFFEF4444, 0xFFF97316,
+            0xFFEC4899, 0xFFEAB308, 0xFF06B6D4, 0xFFE5E5E5, 0xFF84CC16,
+            0xFF14B8A6, 0xFF38BDF8, 0xFF6366F1, 0xFF8B5CF6, 0xFFD946EF,
+            0xFFFF2D87, 0xFFBE123C, 0xFFD4A017, 0xFFC2763A, 0xFF94A3B8
+    };
+
+    public void save() {
         try {
             JsonObject o = new JsonObject();
             JsonObject esc = new JsonObject();
             for (Map.Entry<String, String> e : choice.entrySet()) esc.addProperty(e.getKey(), e.getValue());
             o.add("escolhas", esc);
+            o.addProperty("accent", accent);
+            o.addProperty("bg", bg);
+            o.addProperty("size", size);
             Files.createDirectories(cfgFile().getParent());
             Files.writeString(cfgFile(), gson.toJson(o), StandardCharsets.UTF_8);
         } catch (IOException ignored) {
         }
+    }
+
+    private static String nm(Path p) {
+        String s = p.getFileName().toString();
+        while (s.endsWith("/")) s = s.substring(0, s.length() - 1);
+        return s;
+    }
+
+    private List<Path> list(Path dir, boolean dirs) throws IOException {
+        List<Path> out = new ArrayList<>();
+        try (Stream<Path> s = Files.list(dir)) {
+            s.filter(dirs ? Files::isDirectory : Files::isRegularFile).forEach(out::add);
+        }
+        out.sort(Comparator.comparing(Variantes::nm));
+        return out;
     }
 
     private void scan() {
@@ -115,61 +172,86 @@ public final class Variantes {
             if (np.isPresent()) {
                 try (InputStream in = Files.newInputStream(np.get())) {
                     JsonObject o = gson.fromJson(new String(in.readAllBytes(), StandardCharsets.UTF_8), JsonObject.class);
-                    for (Map.Entry<String, com.google.gson.JsonElement> e : o.entrySet()) {
-                        nomes.put(e.getKey(), e.getValue().getAsString());
-                    }
+                    for (Map.Entry<String, JsonElement> e : o.entrySet()) nomes.put(e.getKey(), e.getValue().getAsString());
                 }
             }
             var rp = mod.get().findPath("assets/modtexturas/textures/variantes");
-            if (rp.isEmpty()) return;
-            Path root = rp.get();
-            for (String tipo : new String[]{"item", "block"}) {
-                Path tdir = root.resolve(tipo);
-                if (!Files.isDirectory(tdir)) continue;
-                List<Path> ids = new ArrayList<>();
-                try (Stream<Path> s = Files.list(tdir)) {
-                    s.filter(Files::isDirectory).forEach(ids::add);
-                }
-                for (Path idDir : ids) {
-                    String id = idDir.getFileName().toString().replace("/", "");
-                    Item it = new Item();
-                    it.tipo = tipo;
-                    it.id = id;
-                    it.nome = nomes.getOrDefault(id, pretty(id));
-                    List<Path> pngs = new ArrayList<>();
-                    try (Stream<Path> s = Files.list(idDir)) {
-                        s.filter(p -> p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".png")).forEach(pngs::add);
-                    }
-                    pngs.sort(Comparator.comparing(p -> p.getFileName().toString()));
-                    for (Path png : pngs) {
-                        String fn = png.getFileName().toString();
-                        fn = fn.substring(0, fn.length() - 4);
-                        if (fn.endsWith("/")) fn = fn.substring(0, fn.length() - 1);
-                        Var v = new Var();
-                        v.file = fn;
-                        v.label = pretty(fn);
-                        v.src = png;
-                        v.texPath = "textures/variantes/" + tipo + "/" + id + "/" + fn + ".png";
-                        try (InputStream in = Files.newInputStream(png)) {
-                            byte[] head = in.readNBytes(24);
-                            if (head.length >= 24) {
-                                v.w = ((head[16] & 255) << 24) | ((head[17] & 255) << 16) | ((head[18] & 255) << 8) | (head[19] & 255);
-                                v.h = ((head[20] & 255) << 24) | ((head[21] & 255) << 16) | ((head[22] & 255) << 8) | (head[23] & 255);
+            if (rp.isPresent()) {
+                for (String tipo : new String[]{"item", "block"}) {
+                    Path tdir = rp.get().resolve(tipo);
+                    if (!Files.isDirectory(tdir)) continue;
+                    for (Path idDir : list(tdir, true)) {
+                        String id = nm(idDir);
+                        Item it = new Item();
+                        it.tipo = tipo;
+                        it.id = id;
+                        it.nome = nomes.getOrDefault(id, pretty(id));
+                        it.cat = catOf(tipo, id);
+                        for (Path png : list(idDir, false)) {
+                            String fn = nm(png);
+                            if (!fn.toLowerCase(Locale.ROOT).endsWith(".png")) continue;
+                            fn = fn.substring(0, fn.length() - 4);
+                            Var v = new Var();
+                            v.file = fn;
+                            v.label = pretty(fn);
+                            v.src = png;
+                            Path mc = idDir.resolve(fn + ".png.mcmeta");
+                            if (Files.isRegularFile(mc)) v.mcmeta = mc;
+                            v.texPath = "textures/variantes/" + tipo + "/" + id + "/" + fn + ".png";
+                            try (InputStream in = Files.newInputStream(png)) {
+                                byte[] head = in.readNBytes(24);
+                                if (head.length >= 24) {
+                                    v.w = ((head[16] & 255) << 24) | ((head[17] & 255) << 16) | ((head[18] & 255) << 8) | (head[19] & 255);
+                                    v.h = ((head[20] & 255) << 24) | ((head[21] & 255) << 16) | ((head[22] & 255) << 8) | (head[23] & 255);
+                                }
+                            } catch (IOException ignored) {
                             }
-                        } catch (IOException ignored) {
+                            if (v.w < 1 || v.h < 1) {
+                                v.w = 16;
+                                v.h = 16;
+                            }
+                            v.fw = v.w;
+                            v.fh = (v.h > v.w && v.h % v.w == 0) ? v.w : v.h; // tira animada: mostra o 1o quadro
+                            it.vars.add(v);
                         }
-                        if (v.w < 1 || v.h < 1) {
-                            v.w = 16;
-                            v.h = 16;
+                        if (!it.vars.isEmpty()) items.add(it);
+                    }
+                }
+            }
+            var sp = mod.get().findPath("assets/modtexturas/sons");
+            if (sp.isPresent()) {
+                for (Path gDir : list(sp.get(), true)) {
+                    String grupo = nm(gDir);
+                    if (!SOUND_DIR.containsKey(grupo)) continue;
+                    Item it = new Item();
+                    it.tipo = "som";
+                    it.id = grupo;
+                    it.nome = nomes.getOrDefault(grupo, pretty(grupo));
+                    it.cat = 4;
+                    for (Path vDir : list(gDir, true)) {
+                        Var v = new Var();
+                        v.file = nm(vDir);
+                        v.label = pretty(v.file);
+                        for (Path f : list(vDir, false)) {
+                            if (nm(f).toLowerCase(Locale.ROOT).endsWith(".ogg")) v.files.add(f);
                         }
-                        it.vars.add(v);
+                        if (!v.files.isEmpty()) it.vars.add(v);
                     }
                     if (!it.vars.isEmpty()) items.add(it);
                 }
             }
-            Collections.sort(items, Comparator.comparing((Item i) -> i.nome.toLowerCase(Locale.ROOT)));
+            items.sort(Comparator.comparingInt((Item i) -> {
+                int k = Arrays.asList(ORDER).indexOf(i.id);
+                return k < 0 ? 99 : k;
+            }).thenComparing(i -> i.nome.toLowerCase(Locale.ROOT)));
         } catch (Exception ignored) {
         }
+    }
+
+    private static int catOf(String tipo, String id) {
+        if (id.endsWith("_sword")) return 1;
+        if (id.contains("apple") || id.contains("totem")) return 2;
+        return 3;
     }
 
     private static String pretty(String s) {
@@ -250,9 +332,26 @@ public final class Variantes {
             Var v = findVar(e.getKey(), e.getValue());
             if (v == null) continue;
             String[] kv = e.getKey().split("/", 2);
+            if (kv[0].equals("som")) {
+                String sd = SOUND_DIR.get(kv[1]);
+                if (sd == null) continue;
+                Path out = dir.resolve("assets").resolve("minecraft").resolve("sounds").resolve(sd);
+                Files.createDirectories(out);
+                for (Path f : v.files) Files.copy(f, out.resolve(nm(f)), StandardCopyOption.REPLACE_EXISTING);
+                continue;
+            }
             Path out = dir.resolve("assets").resolve("minecraft").resolve("textures").resolve(kv[0]);
             Files.createDirectories(out);
             Files.copy(v.src, out.resolve(kv[1] + ".png"), StandardCopyOption.REPLACE_EXISTING);
+            if (v.mcmeta != null) Files.copy(v.mcmeta, out.resolve(kv[1] + ".png.mcmeta"), StandardCopyOption.REPLACE_EXISTING);
+            if (e.getKey().equals("item/enchanted_golden_apple")) {
+                // o modelo da maca encantada usa a textura da maca normal; aqui ele passa a usar a propria
+                Path md = dir.resolve("assets").resolve("minecraft").resolve("models").resolve("item");
+                Files.createDirectories(md);
+                Files.writeString(md.resolve("enchanted_golden_apple.json"),
+                        "{\"parent\":\"minecraft:item/generated\",\"textures\":{\"layer0\":\"minecraft:item/enchanted_golden_apple\"}}",
+                        StandardCharsets.UTF_8);
+            }
         }
     }
 }
