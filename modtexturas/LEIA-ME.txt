@@ -1,0 +1,14 @@
+MOD TEXTURAS (Fabric) - escolha a textura de cada item por um menu
+
+No jogo aperte U (da pra trocar em Opcoes > Controles). Escolha o item na lista,
+clique na imagem que quiser e depois em "Aplicar". O mod gera sozinho o resource pack
+"ModTexturas-Escolhas" (pasta resourcepacks) e recarrega as texturas.
+
+COMO ADICIONAR IMAGENS NO MOD:
+  src/main/resources/assets/modtexturas/textures/variantes/item/<nome_da_textura>/<opcao>.png
+  src/main/resources/assets/modtexturas/textures/variantes/block/<nome_da_textura>/<opcao>.png
+Exemplo: .../item/golden_apple/azul.png troca a maca dourada pela imagem "azul".
+O nome da pasta e o nome do arquivo da textura no Minecraft (golden_apple, totem_of_undying,
+diamond_sword, ...). Pode usar qualquer tamanho (16x16, 32x32, 64x64...), sempre PNG.
+Nomes em portugues no menu: assets/modtexturas/nomes.json.
+As imagens que ja estao ai sao exemplos (maca, espada e totem coloridos) - troque pelas suas.

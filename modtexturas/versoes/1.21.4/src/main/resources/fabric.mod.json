@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "modtexturas",
+  "version": "${version}",
+  "name": "Mod Texturas",
+  "description": "Escolha a textura de cada item (maçã dourada, espadas, totem...) por um menu dentro do jogo.",
+  "authors": ["Trk"],
+  "license": "All-Rights-Reserved",
+  "icon": "assets/modtexturas/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.modtexturas.TexturasClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "1.21.4",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

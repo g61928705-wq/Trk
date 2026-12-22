@@ -2,6 +2,11 @@ name: Compilar mod
 
 on:
   push:
+    paths-ignore:
+      - 'modtexturas/**'
+      - '.github/workflows/modtexturas.yml'
+      - 'texturas/**'
+      - '.github/workflows/texturas.yml'
   workflow_dispatch:
 
 permissions:

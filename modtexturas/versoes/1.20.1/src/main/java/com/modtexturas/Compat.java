@@ -1,0 +1,29 @@
+package com.modtexturas;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.ResourceLocation;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/** Parte que muda de uma versao do Minecraft pra outra. */
+public final class Compat {
+    private Compat() {
+    }
+
+    /** Numero do formato de resource pack desta versao do Minecraft. */
+    public static final int PACK_FORMAT = 15;
+
+    private static final Map<String, ResourceLocation> CACHE = new HashMap<>();
+
+    public static void drawImage(GuiGraphics g, String path, int x, int y, int w, int h, int tw, int th) {
+        ResourceLocation id = CACHE.computeIfAbsent(path, p -> new ResourceLocation("modtexturas", p));
+        g.blit(id, x, y, w, h, 0f, 0f, tw, th, tw, th);
+    }
+
+    public static KeyMapping newKey(String name, int code) {
+        return new KeyMapping(name, InputConstants.Type.KEYSYM, code, "key.categories.misc");
+    }
+}

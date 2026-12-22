@@ -1,0 +1,62 @@
+name: Compilar Mod Texturas
+
+on:
+  push:
+    paths:
+      - 'modtexturas/**'
+      - '.github/workflows/modtexturas.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mc: ['1.20.1', '1.21.4', '1.21.11']
+    defaults:
+      run:
+        working-directory: modtexturas
+    steps:
+      - uses: actions/checkout@v4
+      - name: Aplicar a versao do Minecraft
+        run: |
+          if [ -d "versoes/${{ matrix.mc }}" ]; then cp -r versoes/${{ matrix.mc }}/. .; fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: current
+      - name: Compilar
+        run: gradle build --no-daemon
+      - name: Guardar o jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: jar-${{ matrix.mc }}
+          path: |
+            modtexturas/build/libs/*.jar
+            !modtexturas/build/libs/*-sources.jar
+
+  release:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result != 'cancelled' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: jar-*
+          merge-multiple: true
+          path: jars
+      - name: Publicar os jars na aba Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ls -l jars
+          gh release delete mod-texturas --yes --cleanup-tag || true
+          gh release create mod-texturas jars/*.jar --title "Mod Texturas (jars prontos)" --notes "Escolha o jar da sua versao do Minecraft (1.20.1, 1.21.4 ou 1.21.11) e coloque na pasta mods, junto com o Fabric API. No jogo, aperte U para abrir o menu."
