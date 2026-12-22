@@ -12,6 +12,7 @@ public class TexturasClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Variantes.I.load();
+        ViewModel.I.load();
         KeyMapping open = OPEN_KEY = KeyBindingHelper.registerKeyBinding(
                 Compat.newKey("key.modtexturas.open", GLFW.GLFW_KEY_U));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {

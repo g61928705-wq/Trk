@@ -1,0 +1,3 @@
+O "view model" (mao em primeira pessoa) deste mod e baseado no recurso "Swing Hand" do SoupAPI,
+de Padej_ (licenca MIT): https://modrinth.com/mod/soupapi
+Os estilos de balanco e os valores padrao vem de la; o codigo foi reescrito para o Mod Texturas.

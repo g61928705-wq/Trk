@@ -13,3 +13,5 @@ diamond_sword, ...). Pode usar qualquer tamanho (16x16, 32x32, 64x64...), sempre
 Nomes em portugues no menu: assets/modtexturas/nomes.json.
 As imagens e sons que ja estao ai vieram das texturas do Trk (espadas, totem, macas, teia, la branca, som do hit e do critico).
 Sons: assets/modtexturas/sons/hit/<nome>/hit1.ogg,hit2.ogg,hit3.ogg e sons/crit/<nome>/crit1..3.ogg.
+
+VIEW MODEL (mao): menu > "Mao (view model)". Baseado no Swing Hand do SoupAPI (Padej_, MIT). Veja assets/modtexturas/CREDITOS-SoupAPI.txt

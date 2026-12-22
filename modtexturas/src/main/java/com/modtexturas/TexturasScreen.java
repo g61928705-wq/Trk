@@ -187,6 +187,12 @@ public class TexturasScreen extends Screen {
                 rebuild();
             });
         }
+        ghost(x0 + 4, y0 + 40 + Variantes.CATS.length * SIDE_ROW, SIDE_W - 8, SIDE_ROW, () -> {
+            view = view == 3 ? 0 : 3;
+            varPage = 0;
+            listAt = System.currentTimeMillis();
+            rebuild();
+        });
         ghost(x0 + 4, by - 24, SIDE_W - 8, 20, () -> {
             view = view == 2 ? 0 : 2;
             listAt = System.currentTimeMillis();
@@ -201,6 +207,7 @@ public class TexturasScreen extends Screen {
 
         if (view == 0) initList();
         else if (view == 1) initDetail();
+        else if (view == 3) initHand();
         else initSettings();
     }
 
@@ -281,6 +288,92 @@ public class TexturasScreen extends Screen {
             });
         }
         initPager(pages, false);
+    }
+
+    // ---------------------------------------------------------------- mao (view model)
+
+    private static final String[] HAND_STYLES = ViewModel.STYLES;
+    private final int[] hsX = new int[5], hsW = new int[5];
+
+    private int handRowsVisible() {
+        return Math.max(1, (by - 22 - (y0 + 68)) / 16);
+    }
+
+    private void initHand() {
+        ViewModel vm = ViewModel.I;
+        ghost(mainX + 10, y0 + 28, 84, 14, () -> {
+            vm.on = !vm.on;
+            vm.save();
+        });
+        ghost(x0 + pw - 94, y0 + 28, 84, 14, () -> {
+            vm.reset();
+        });
+        int cx = mainX + 10;
+        for (int i = 0; i < 5; i++) {
+            final int si = i;
+            hsW[i] = font.width(HAND_STYLES[i]) + 14;
+            hsX[i] = cx;
+            ghost(cx, y0 + 46, hsW[i], 14, () -> {
+                vm.style = si;
+                vm.save();
+            });
+            cx += hsW[i] + 4;
+        }
+        int rows = handRowsVisible();
+        int n = ViewModel.LABELS.length;
+        int pages = Math.max(1, (n + rows - 1) / rows);
+        if (varPage >= pages) varPage = pages - 1;
+        int plusX = x0 + pw - 24;
+        for (int r = 0; r < rows; r++) {
+            int idx = varPage * rows + r;
+            if (idx >= n) break;
+            int ry = y0 + 68 + r * 16;
+            ghost(plusX - 66, ry, 14, 14, () -> vm.step(idx, -1));
+            ghost(plusX, ry, 14, 14, () -> vm.step(idx, 1));
+        }
+        initPager(pages, false);
+    }
+
+    private void drawHand(GuiGraphics g, int mx, int my) {
+        ViewModel vm = ViewModel.I;
+        g.drawString(font, Component.literal("Mão (view model)").withStyle(ChatFormatting.BOLD), mainX + 10, y0 + 10, WHITE);
+        boolean ht = inside(mx, my, mainX + 10, y0 + 28, 84, 14);
+        rfill(g, mainX + 10, y0 + 28, mainX + 94, y0 + 42, vm.on ? (ht ? greenHi() : green()) : (ht ? 0xFF404040 : HOVER));
+        String tl = vm.on ? "Ligado" : "Desligado";
+        g.drawString(font, tl, mainX + 10 + (84 - font.width(tl)) / 2, y0 + 31, vm.on ? onAccent() : WHITE);
+        boolean hr = inside(mx, my, x0 + pw - 94, y0 + 28, 84, 14);
+        rfill(g, x0 + pw - 94, y0 + 28, x0 + pw - 10, y0 + 42, hr ? 0xFF404040 : HOVER);
+        g.drawString(font, "Restaurar", x0 + pw - 94 + (84 - font.width("Restaurar")) / 2, y0 + 31, WHITE);
+        for (int i = 0; i < 5; i++) {
+            boolean on = vm.style == i;
+            boolean hv = inside(mx, my, hsX[i], y0 + 46, hsW[i], 14);
+            rfill(g, hsX[i], y0 + 46, hsX[i] + hsW[i], y0 + 60, on ? green() : (hv ? 0xFF404040 : 0xCC2A2A2A));
+            g.drawString(font, HAND_STYLES[i], hsX[i] + 7, y0 + 49, on ? onAccent() : WHITE);
+        }
+        int rows = handRowsVisible();
+        int n = ViewModel.LABELS.length;
+        int pages = Math.max(1, (n + rows - 1) / rows);
+        int plusX = x0 + pw - 24;
+        for (int r = 0; r < rows; r++) {
+            int idx = varPage * rows + r;
+            if (idx >= n) break;
+            int ry = y0 + 68 + r * 16;
+            boolean live = vm.style == 4 || idx == 12; // posicao/tamanho/rotacao so valem no estilo Livre
+            int tc = live ? GRAY : 0xFF707070;
+            g.drawString(font, fit(ViewModel.LABELS[idx], plusX - 70 - (mainX + 10)), mainX + 10, ry + 3, tc);
+            boolean hm = inside(mx, my, plusX - 66, ry, 14, 14);
+            boolean hp = inside(mx, my, plusX, ry, 14, 14);
+            rfill(g, plusX - 66, ry, plusX - 52, ry + 14, hm ? 0xFF404040 : 0xCC2A2A2A);
+            rfill(g, plusX, ry, plusX + 14, ry + 14, hp ? 0xFF404040 : 0xCC2A2A2A);
+            centered(g, "-", plusX - 59, ry + 3, WHITE);
+            centered(g, "+", plusX + 7, ry + 3, WHITE);
+            centered(g, vm.show(idx), plusX - 26, ry + 3, live ? WHITE : tc);
+        }
+        if (vm.style != 4) {
+            String note = "Dica: o estilo Livre usa os valores abaixo";
+            if (font.width(note) < mainW - 140) g.drawString(font, note, mainX + 10, by - 14, DIM);
+        }
+        drawPager(g, mx, my, pages, varPage);
     }
 
     // posicoes das configuracoes
@@ -377,6 +470,7 @@ public class TexturasScreen extends Screen {
         drawSidebar(g, mx, my);
         if (view == 0) drawList(g, mx, my);
         else if (view == 1) drawDetail(g, mx, my);
+        else if (view == 3) drawHand(g, mx, my);
         else drawSettings(g, mx, my);
         drawBottom(g, mx, my);
 
@@ -400,13 +494,20 @@ public class TexturasScreen extends Screen {
 
         for (int i = 0; i < Variantes.CATS.length; i++) {
             int ry = y0 + 40 + i * SIDE_ROW;
-            boolean sel = view != 2 && cat == i;
+            boolean sel = view <= 1 && cat == i;
             boolean hov = inside(mx, my, x0 + 4, ry, SIDE_W - 8, SIDE_ROW);
             if (sel) rfill(g, x0 + 4, ry, x0 + SIDE_W - 4, ry + SIDE_ROW - 2, 0xFF262626);
             else if (hov) rfill(g, x0 + 4, ry, x0 + SIDE_W - 4, ry + SIDE_ROW - 2, 0xFF181818);
             if (sel) g.fill(x0 + 4, ry + 2, x0 + 6, ry + SIDE_ROW - 4, green());
             g.drawString(font, Variantes.CATS[i], x0 + 12, ry + 5, sel ? WHITE : GRAY);
         }
+        int hy = y0 + 40 + Variantes.CATS.length * SIDE_ROW;
+        boolean hh = inside(mx, my, x0 + 4, hy, SIDE_W - 8, SIDE_ROW);
+        boolean hon = view == 3;
+        if (hon) rfill(g, x0 + 4, hy, x0 + SIDE_W - 4, hy + SIDE_ROW - 2, 0xFF262626);
+        else if (hh) rfill(g, x0 + 4, hy, x0 + SIDE_W - 4, hy + SIDE_ROW - 2, 0xFF181818);
+        if (hon) g.fill(x0 + 4, hy + 2, x0 + 6, hy + SIDE_ROW - 4, green());
+        g.drawString(font, "Mão (view model)", x0 + 12, hy + 5, hon ? WHITE : GRAY);
         boolean hs = inside(mx, my, x0 + 4, by - 24, SIDE_W - 8, 20);
         boolean on = view == 2;
         if (on) rfill(g, x0 + 4, by - 24, x0 + SIDE_W - 4, by - 4, 0xFF262626);

@@ -1,0 +1,146 @@
+package com.modtexturas;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.world.entity.HumanoidArm;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Locale;
+
+/**
+ * "View model": posicao, tamanho, rotacao e estilo de balanco da mao/item em primeira pessoa.
+ *
+ * Baseado no recurso "Swing Hand" do SoupAPI (por Padej_, licenca MIT): as contas dos 5 estilos
+ * (basico, entra, sai, desce, livre) e o valor padrao de cada opcao vem de la.
+ */
+public final class ViewModel {
+    public static final ViewModel I = new ViewModel();
+
+    public static final String[] STYLES = {"Básico", "Entra", "Sai", "Desce", "Livre"};
+    public static final String[] LABELS = {"Posição X", "Posição Y", "Posição Z", "Tamanho X", "Tamanho Y",
+            "Tamanho Z", "Rotação X", "Rotação Y", "Rotação Z", "Giro do golpe X", "Giro do golpe Y",
+            "Giro do golpe Z", "Velocidade (%)"};
+    // limites e passo de cada valor (iguais na ordem de LABELS)
+    private static final float[] MIN = {-3, -3, -3, 0.05f, 0.05f, 0.05f, -180, -180, -180, -180, -180, -180, 100};
+    private static final float[] MAX = {3, 3, 3, 3, 3, 3, 180, 180, 180, 180, 180, 180, 300};
+    private static final float[] STEP = {0.05f, 0.05f, 0.05f, 0.05f, 0.05f, 0.05f, 5, 5, 5, 5, 5, 5, 10};
+    private static final float[] DEF = {0.5f, -0.3f, -0.7f, 0.5f, 0.5f, 0.5f, 0, 0, 0, -80, 90, 0, 100};
+
+    public boolean on = false;
+    public int style = 0;
+    public final float[] v = DEF.clone();
+
+    private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
+
+    private Path file() {
+        return FabricLoader.getInstance().getConfigDir().resolve("modtexturas_viewmodel.json");
+    }
+
+    public void load() {
+        try {
+            if (!Files.exists(file())) return;
+            JsonObject o = gson.fromJson(Files.readString(file(), StandardCharsets.UTF_8), JsonObject.class);
+            if (o == null) return;
+            if (o.has("on")) on = o.get("on").getAsBoolean();
+            if (o.has("style")) style = Math.max(0, Math.min(4, o.get("style").getAsInt()));
+            for (int i = 0; i < v.length; i++) {
+                if (o.has("v" + i)) v[i] = Math.max(MIN[i], Math.min(MAX[i], o.get("v" + i).getAsFloat()));
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    public void save() {
+        try {
+            JsonObject o = new JsonObject();
+            o.addProperty("on", on);
+            o.addProperty("style", style);
+            for (int i = 0; i < v.length; i++) o.addProperty("v" + i, v[i]);
+            Files.createDirectories(file().getParent());
+            Files.writeString(file(), gson.toJson(o), StandardCharsets.UTF_8);
+        } catch (IOException ignored) {
+        }
+    }
+
+    public void reset() {
+        style = 0;
+        System.arraycopy(DEF, 0, v, 0, v.length);
+        save();
+    }
+
+    public void step(int i, int dir) {
+        float n = v[i] + dir * STEP[i];
+        n = Math.round(n * 1000f) / 1000f;
+        v[i] = Math.max(MIN[i], Math.min(MAX[i], n));
+        save();
+    }
+
+    public String show(int i) {
+        if (i == 12) return String.valueOf(Math.round(v[i]));
+        if (i >= 6) return String.valueOf(Math.round(v[i]));
+        return String.format(Locale.ROOT, "%.2f", v[i]);
+    }
+
+    /** Chamado no lugar da animacao de golpe do jogo (veja mixin/HandMixin). */
+    public void apply(PoseStack ps, HumanoidArm arm, float swing) {
+        boolean right = arm == HumanoidArm.RIGHT;
+        float side = right ? 1f : -1f;
+        float armK = right ? -10f : 10f;
+        float f6 = (float) Math.sin(Math.sqrt(Math.max(0f, swing * v[12] / 100f)) * Math.PI);
+        f6 = Math.max(f6, 0.05f);
+        switch (style) {
+            case 0: { // basico
+                ps.translate(side * 0.5f, -0.3f, -0.7f);
+                ps.scale(0.55f, 0.55f, 0.55f);
+                float a = -45f * f6;
+                float b = armK * 3.0f * f6;
+                ps.mulPose(Axis.XP.rotationDegrees(a));
+                ps.mulPose(Axis.YP.rotationDegrees(b));
+                ps.translate(0f, 0f, 0.1f * f6);
+                break;
+            }
+            case 1: { // entra
+                ps.translate(side * 1.5f, -0.8f, -2.7f);
+                ps.scale(1.3f, 1.3f, 1.3f);
+                float b = armK * 8.5f * f6;
+                ps.mulPose(Axis.YP.rotationDegrees(-70f - b));
+                ps.mulPose(Axis.ZP.rotationDegrees(65f + b * -0.25f));
+                break;
+            }
+            case 2: { // sai
+                ps.translate(side * 1.5f, -0.8f, -2.7f);
+                ps.scale(1.3f, 1.3f, 1.3f);
+                float b = armK * 8.5f * f6;
+                ps.mulPose(Axis.YP.rotationDegrees(-70f + b));
+                ps.mulPose(Axis.ZP.rotationDegrees(65f + b * -0.25f));
+                break;
+            }
+            case 3: { // desce
+                ps.translate(side * 1.5f, -0.8f, -2.7f);
+                ps.scale(1.3f, 1.3f, 1.3f);
+                float b = armK * 6.5f * f6;
+                ps.mulPose(Axis.YP.rotationDegrees(-70f));
+                ps.mulPose(Axis.ZP.rotationDegrees(65f + b * -0.35f));
+                break;
+            }
+            default: { // livre: usa os valores configurados
+                ps.translate(side * v[0], v[1], v[2]);
+                ps.scale(v[3], v[4], v[5]);
+                float sx = f6 * v[9];
+                float sy = f6 * ((right ? -1f : 1f) * v[10]);
+                float sz = f6 * v[11];
+                ps.mulPose(Axis.XP.rotationDegrees(v[6] + sx));
+                ps.mulPose(Axis.YP.rotationDegrees(v[7] + sy));
+                ps.mulPose(Axis.ZP.rotationDegrees(v[8] + sz));
+                break;
+            }
+        }
+    }
+}
