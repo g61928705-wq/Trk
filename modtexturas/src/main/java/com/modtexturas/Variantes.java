@@ -37,10 +37,10 @@ public final class Variantes {
     public static final Variantes I = new Variantes();
 
     public static final String PACK_DIR = "ModTexturas-Escolhas";
-    public static final String[] CATS = {"Tudo", "Espadas", "Maçãs e totem", "Teia e lã", "Sons"};
+    public static final String[] CATS = {"Tudo", "Espadas", "Maçãs e totem", "Teia e lã", "Inventário", "Sons"};
     private static final String[] ORDER = {"wooden_sword", "stone_sword", "iron_sword", "golden_sword",
             "copper_sword", "diamond_sword", "netherite_sword", "golden_apple", "enchanted_golden_apple", "totem_of_undying",
-            "cobweb", "white_wool", "hit", "crit"};
+            "cobweb", "white_wool", "inventory", "hit", "crit"};
     /** Onde cada grupo de som vai dentro de assets/minecraft/sounds/. */
     private static final Map<String, String> SOUND_DIR = new LinkedHashMap<>();
 
@@ -57,6 +57,7 @@ public final class Variantes {
         public String texPath;   // caminho da textura dentro do mod (pra desenhar no menu)
         public Path src;
         public Path mcmeta;      // animacao (opcional)
+        public Path alt;         // versao sem linhas (inventario)
         public List<Path> files = new ArrayList<>(); // sons
     }
 
@@ -84,6 +85,8 @@ public final class Variantes {
     public int accent = 0;
     public int bg = 0;
     public int size = 1;
+    /** Inventario: mostrar as linhas dos slots (quando a imagem tem uma versao sem linhas ou da pra tirar). */
+    public boolean invLines = true;
 
     private boolean needFirstApply = false;
     private boolean applyPending = false;
@@ -115,6 +118,7 @@ public final class Variantes {
                 if (o != null && o.has("accent")) accent = o.get("accent").getAsInt();
                 if (o != null && o.has("bg")) bg = o.get("bg").getAsInt();
                 if (o != null && o.has("size")) size = o.get("size").getAsInt();
+                if (o != null && o.has("invLines")) invLines = o.get("invLines").getAsBoolean();
             }
         } catch (Exception ignored) {
         }
@@ -141,6 +145,7 @@ public final class Variantes {
             o.addProperty("accent", accent);
             o.addProperty("bg", bg);
             o.addProperty("size", size);
+            o.addProperty("invLines", invLines);
             Files.createDirectories(cfgFile().getParent());
             Files.writeString(cfgFile(), gson.toJson(o), StandardCharsets.UTF_8);
         } catch (IOException ignored) {
@@ -177,7 +182,7 @@ public final class Variantes {
             }
             var rp = mod.get().findPath("assets/modtexturas/textures/variantes");
             if (rp.isPresent()) {
-                for (String tipo : new String[]{"item", "block"}) {
+                for (String tipo : new String[]{"item", "block", "gui"}) {
                     Path tdir = rp.get().resolve(tipo);
                     if (!Files.isDirectory(tdir)) continue;
                     for (Path idDir : list(tdir, true)) {
@@ -190,6 +195,7 @@ public final class Variantes {
                         for (Path png : list(idDir, false)) {
                             String fn = nm(png);
                             if (!fn.toLowerCase(Locale.ROOT).endsWith(".png")) continue;
+                            if (fn.endsWith("-sem-linhas.png")) continue;
                             fn = fn.substring(0, fn.length() - 4);
                             Var v = new Var();
                             v.file = fn;
@@ -197,6 +203,8 @@ public final class Variantes {
                             v.src = png;
                             Path mc = idDir.resolve(fn + ".png.mcmeta");
                             if (Files.isRegularFile(mc)) v.mcmeta = mc;
+                            Path alt = idDir.resolve(fn + "-sem-linhas.png");
+                            if (Files.isRegularFile(alt)) v.alt = alt;
                             v.texPath = "textures/variantes/" + tipo + "/" + id + "/" + fn + ".png";
                             try (InputStream in = Files.newInputStream(png)) {
                                 byte[] head = in.readNBytes(24);
@@ -212,6 +220,10 @@ public final class Variantes {
                             }
                             v.fw = v.w;
                             v.fh = (v.h > v.w && v.h % v.w == 0) ? v.w : v.h; // tira animada: mostra o 1o quadro
+                            if (tipo.equals("gui")) { // inventario: mostra so o painel de 176x166
+                                v.fw = Math.max(1, v.w * 176 / 256);
+                                v.fh = Math.max(1, v.h * 166 / 256);
+                            }
                             it.vars.add(v);
                         }
                         if (!it.vars.isEmpty()) items.add(it);
@@ -227,7 +239,7 @@ public final class Variantes {
                     it.tipo = "som";
                     it.id = grupo;
                     it.nome = nomes.getOrDefault(grupo, pretty(grupo));
-                    it.cat = 4;
+                    it.cat = 5;
                     for (Path vDir : list(gDir, true)) {
                         Var v = new Var();
                         v.file = nm(vDir);
@@ -249,6 +261,7 @@ public final class Variantes {
     }
 
     private static int catOf(String tipo, String id) {
+        if (tipo.equals("gui")) return 4;
         if (id.endsWith("_sword")) return 1;
         if (id.contains("apple") || id.contains("totem")) return 2;
         return 3;
@@ -313,6 +326,47 @@ public final class Variantes {
         }
     }
 
+    /** Caixas 18x18 dos slots do inventario (coordenadas de uma imagem 256x256). */
+    private static final int[][] BOXES = buildBoxes();
+
+    private static int[][] buildBoxes() {
+        List<int[]> b = new ArrayList<>();
+        int[][] fixo = {{7, 7}, {7, 25}, {7, 43}, {7, 61}, {76, 61}, {97, 17}, {115, 17}, {97, 35}, {115, 35}};
+        for (int[] f : fixo) b.add(f);
+        for (int r = 0; r < 3; r++) for (int c = 0; c < 9; c++) b.add(new int[]{7 + 18 * c, 83 + 18 * r});
+        for (int c = 0; c < 9; c++) b.add(new int[]{7 + 18 * c, 141});
+        return b.toArray(new int[0][]);
+    }
+
+    /** Tira as linhas (borda) dos slots pintando com a cor de fora. Devolve false se nao deu. */
+    private boolean stripLines(Path src, Path dst) {
+        try (InputStream in = Files.newInputStream(src)) {
+            java.awt.image.BufferedImage raw = javax.imageio.ImageIO.read(in);
+            if (raw == null) return false;
+            int w = raw.getWidth(), h = raw.getHeight();
+            java.awt.image.BufferedImage im = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) im.setRGB(x, y, raw.getRGB(x, y));
+            int s = Math.max(1, w / 256);
+            for (int[] bx : BOXES) {
+                int x1 = bx[0] * s, y1 = bx[1] * s, x2 = (bx[0] + 18) * s - 1, y2 = (bx[1] + 18) * s - 1;
+                for (int y = y1; y <= y2; y++) {
+                    for (int x = x1; x <= x2; x++) {
+                        boolean l = x - x1 < s, r = x2 - x < s, t = y - y1 < s, b = y2 - y < s;
+                        if (!(l || r || t || b)) continue;
+                        int sx = l ? x1 - 2 * s : (r ? x2 + 2 * s : x);
+                        int sy = t ? y1 - 2 * s : (b ? y2 + 2 * s : y);
+                        sx = Math.max(0, Math.min(w - 1, sx));
+                        sy = Math.max(0, Math.min(h - 1, sy));
+                        im.setRGB(x, y, im.getRGB(sx, sy));
+                    }
+                }
+            }
+            return javax.imageio.ImageIO.write(im, "png", dst.toFile());
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     private void writePack() throws IOException {
         Path dir = packDir();
         if (Files.exists(dir)) {
@@ -338,6 +392,15 @@ public final class Variantes {
                 Path out = dir.resolve("assets").resolve("minecraft").resolve("sounds").resolve(sd);
                 Files.createDirectories(out);
                 for (Path f : v.files) Files.copy(f, out.resolve(nm(f)), StandardCopyOption.REPLACE_EXISTING);
+                continue;
+            }
+            if (kv[0].equals("gui")) {
+                Path gd = dir.resolve("assets").resolve("minecraft").resolve("textures").resolve("gui").resolve("container");
+                Files.createDirectories(gd);
+                Path dst = gd.resolve("inventory.png");
+                if (invLines) Files.copy(v.src, dst, StandardCopyOption.REPLACE_EXISTING);
+                else if (v.alt != null) Files.copy(v.alt, dst, StandardCopyOption.REPLACE_EXISTING);
+                else if (!stripLines(v.src, dst)) Files.copy(v.src, dst, StandardCopyOption.REPLACE_EXISTING);
                 continue;
             }
             Path out = dir.resolve("assets").resolve("minecraft").resolve("textures").resolve(kv[0]);

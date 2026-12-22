@@ -15,3 +15,5 @@ As imagens e sons que ja estao ai vieram das texturas do Trk (espadas, totem, ma
 Sons: assets/modtexturas/sons/hit/<nome>/hit1.ogg,hit2.ogg,hit3.ogg e sons/crit/<nome>/crit1..3.ogg.
 
 VIEW MODEL (mao): menu > "Mao (view model)". Baseado no Swing Hand do SoupAPI (Padej_, MIT). Veja assets/modtexturas/CREDITOS-SoupAPI.txt
+
+INVENTARIO: assets/modtexturas/textures/variantes/gui/inventory/<nome>.png (e <nome>-sem-linhas.png). Fotos viram o fundo do inventario.

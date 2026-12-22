@@ -26,7 +26,7 @@ public class TexturasScreen extends Screen {
     private static final int RED = 0xFFFF5555;
 
     private static final int SIDE_W = 130;
-    private static final int SIDE_ROW = 20;
+    private static final int SIDE_ROW = 17;
     private static final int ROW_H = 26;
     private static final int BOT_H = 34;
     private static final int TILE_W = 70;
@@ -272,6 +272,13 @@ public class TexturasScreen extends Screen {
             rebuild();
         });
         if (it == null) return;
+        if (it.tipo.equals("gui")) {
+            ghost(x0 + pw - 104, y0 + 8, 94, 14, () -> {
+                V.invLines = !V.invLines;
+                V.save();
+                V.requestApply(new LinkedHashMap<>(V.choice));
+            });
+        }
         int total = it.vars.size() + 1;
         int per = perPageGrid();
         int pages = Math.max(1, (total + per - 1) / per);
@@ -456,7 +463,16 @@ public class TexturasScreen extends Screen {
         g.fill(x0 - 2, y0 - 2, x0 + pw + 2, y0 + ph + 2, 0x55000000);
         // fundo
         g.fill(x0, y0, x0 + pw, y0 + ph, 0xFF0A0A0A);
-        if (V.bg >= 0) Compat.drawBg(g, V.bg, x0, y0, pw, ph);
+        if (V.bg >= 0) {
+            double tz = nowMs / 7000.0;
+            float zoom = 1.0f + 0.07f * (float) (0.5 + 0.5 * Math.sin(tz));
+            int bw = (int) (pw * zoom), bh = (int) (ph * zoom);
+            int bxo = x0 - (int) ((bw - pw) * (0.5 + 0.5 * Math.sin(tz * 0.7)));
+            int byo = y0 - (int) ((bh - ph) * (0.5 + 0.5 * Math.cos(tz * 0.6)));
+            g.enableScissor(x0, y0, x0 + pw, y0 + ph);
+            Compat.drawBg(g, V.bg, bxo, byo, bw, bh);
+            g.disableScissor();
+        }
         g.fill(mainX, y0, x0 + pw, by, V.bg >= 0 ? 0xB8000000 : 0x66000000);
         g.fill(x0, y0, x0 + SIDE_W, by, V.bg >= 0 ? 0xD0000000 : 0xA6000000);
         g.fill(x0, y0, x0 + pw, y0 + 3, green());
@@ -467,6 +483,12 @@ public class TexturasScreen extends Screen {
             if (a < b) g.fill(a, y0, b, y0 + 3, (0x30 + k * 0x20) << 24 | 0xFFFFFF);
         }
 
+        for (int k = 0; k < 18; k++) { // brilhos subindo
+            int px = mainX + (int) ((k * 53L + nowMs / (40 + k * 3)) % Math.max(1, mainW));
+            int py = by - (int) ((nowMs / (22 + k * 2) + k * 37L) % Math.max(1, by - y0));
+            int pa = 0x18 + (int) (0x30 * (0.5 + 0.5 * Math.sin(nowMs / 400.0 + k)));
+            g.fill(px, py, px + 1 + (k % 2), py + 1 + (k % 2), withAlpha(green(), pa));
+        }
         drawSidebar(g, mx, my);
         if (view == 0) drawList(g, mx, my);
         else if (view == 1) drawDetail(g, mx, my);
@@ -499,7 +521,7 @@ public class TexturasScreen extends Screen {
             if (sel) rfill(g, x0 + 4, ry, x0 + SIDE_W - 4, ry + SIDE_ROW - 2, 0xFF262626);
             else if (hov) rfill(g, x0 + 4, ry, x0 + SIDE_W - 4, ry + SIDE_ROW - 2, 0xFF181818);
             if (sel) g.fill(x0 + 4, ry + 2, x0 + 6, ry + SIDE_ROW - 4, green());
-            g.drawString(font, Variantes.CATS[i], x0 + 12, ry + 5, sel ? WHITE : GRAY);
+            g.drawString(font, Variantes.CATS[i], x0 + 12, ry + 4, sel ? WHITE : GRAY);
         }
         int hy = y0 + 40 + Variantes.CATS.length * SIDE_ROW;
         boolean hh = inside(mx, my, x0 + 4, hy, SIDE_W - 8, SIDE_ROW);
@@ -507,7 +529,7 @@ public class TexturasScreen extends Screen {
         if (hon) rfill(g, x0 + 4, hy, x0 + SIDE_W - 4, hy + SIDE_ROW - 2, 0xFF262626);
         else if (hh) rfill(g, x0 + 4, hy, x0 + SIDE_W - 4, hy + SIDE_ROW - 2, 0xFF181818);
         if (hon) g.fill(x0 + 4, hy + 2, x0 + 6, hy + SIDE_ROW - 4, green());
-        g.drawString(font, "Mão (view model)", x0 + 12, hy + 5, hon ? WHITE : GRAY);
+        g.drawString(font, "Mão (view model)", x0 + 12, hy + 4, hon ? WHITE : GRAY);
         boolean hs = inside(mx, my, x0 + 4, by - 24, SIDE_W - 8, 20);
         boolean on = view == 2;
         if (on) rfill(g, x0 + 4, by - 24, x0 + SIDE_W - 4, by - 4, 0xFF262626);
@@ -607,6 +629,12 @@ public class TexturasScreen extends Screen {
         g.drawString(font, "< Voltar", mainX + 10 + (56 - font.width("< Voltar")) / 2, y0 + 11, WHITE);
         if (it == null) return;
         g.drawString(font, Component.literal(fit(it.nome, mainW - 90)).withStyle(ChatFormatting.BOLD), mainX + 74, y0 + 11, WHITE);
+        if (it.tipo.equals("gui")) {
+            boolean hl = inside(mx, my, x0 + pw - 104, y0 + 8, 94, 14);
+            rfill(g, x0 + pw - 104, y0 + 8, x0 + pw - 10, y0 + 22, V.invLines ? (hl ? greenHi() : green()) : (hl ? 0xFF404040 : HOVER));
+            String ll = V.invLines ? "Linhas: sim" : "Linhas: não";
+            g.drawString(font, ll, x0 + pw - 104 + (94 - font.width(ll)) / 2, y0 + 11, V.invLines ? onAccent() : WHITE);
+        }
         String info = it.vars.size() + (it.vars.size() == 1 ? " opção" : " opções") + " · toque para escolher";
         g.drawString(font, fit(info, mainW - 20), mainX + 10, y0 + 28, GRAY);
 
@@ -630,7 +658,9 @@ public class TexturasScreen extends Screen {
             boolean picked = Objects.equals(file, escolhida);
             boolean applied = Objects.equals(file, atual);
             boolean hov = inside(mx, my, cx, cy, TILE_W, TILE_H);
-            if (picked) rfill(g, cx - 1, cy - 1, cx + TILE_W + 1, cy + TILE_H + 1, green());
+            if (hov) rfill(g, cx - 3, cy - 3, cx + TILE_W + 3, cy + TILE_H + 3, withAlpha(green(), 0x44));
+            if (picked) rfill(g, cx - 1, cy - 1, cx + TILE_W + 1, cy + TILE_H + 1,
+                    withAlpha(green(), 0xB0 + (int) (0x4F * (0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 260.0)))));
             int o = picked ? 1 : 0;
             rfill(g, cx + o, cy + o, cx + TILE_W - o, cy + TILE_H - o, hov ? 0xE03A3A3A : 0xD01E1E1E);
             int ax = cx + (TILE_W - 52) / 2, ay = cy + 6;

@@ -54,7 +54,7 @@ public class Config {
 
     /** Ordem: pausar, proxima, anterior, mix, loop, favoritar, aleatoria, vol+, vol-, pagina anterior, pagina seguinte. */
     public static int[] defaultKeys() {
-        return new int[]{80, 78, 66, 83, 76, 70, 82, 61, 45, 265, 264};
+        return new int[]{80, 78, 66, 90, 88, 86, 71, 61, 45, 265, 264};
     }
 
     public int key(int i) {

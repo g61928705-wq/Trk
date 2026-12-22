@@ -54,6 +54,7 @@ public class MeuPlayerClient implements ClientModInitializer {
                 if (client.screen == null) MusicPlayer.INSTANCE.togglePause();
             }
             MusicPlayer.INSTANCE.tick();
+            GlobalKeys.tick(client);
         });
     }
 }
