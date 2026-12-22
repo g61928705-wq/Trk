@@ -26,7 +26,6 @@ public class TexturasScreen extends Screen {
     private static final int RED = 0xFFFF5555;
 
     private static final int SIDE_W = 130;
-    private static final int SIDE_ROW = 17;
     private static final int ROW_H = 26;
     private static final int BOT_H = 34;
     private static final int TILE_W = 70;
@@ -52,11 +51,12 @@ public class TexturasScreen extends Screen {
     private float frameDt = 0.016f;
     private final long openAt = System.currentTimeMillis();
 
-    private int x0, y0, pw, ph, mainX, mainW, by, listTop;
+    private int x0, y0, pw, ph, mainX, mainW, by, listTop, srow = 17;
     private int perPage, cols, rowsGrid;
 
     public TexturasScreen() {
         super(Component.literal("Mod Texturas"));
+        V.localize();
     }
 
     @Override
@@ -248,6 +248,7 @@ public class TexturasScreen extends Screen {
         mainW = pw - SIDE_W;
         by = y0 + ph - BOT_H;
         listTop = y0 + 46;
+        srow = Math.max(12, Math.min(17, (by - 28 - (y0 + 40)) / (Variantes.CATS.length + 1)));
         perPage = Math.max(1, (by - 22 - listTop) / ROW_H);
         cols = Math.max(1, (mainW - 20 + GAP) / (TILE_W + GAP));
         rowsGrid = Math.max(1, (by - 22 - listTop + GAP) / (TILE_H + GAP));
@@ -255,7 +256,7 @@ public class TexturasScreen extends Screen {
         // barra lateral
         for (int i = 0; i < Variantes.CATS.length; i++) {
             final int ci = i;
-            ghost(x0 + 4, y0 + 40 + i * SIDE_ROW, SIDE_W - 8, SIDE_ROW, () -> {
+            ghost(x0 + 4, y0 + 40 + i * srow, SIDE_W - 8, srow, () -> {
                 cat = ci;
                 listPage = 0;
                 view = 0;
@@ -263,7 +264,7 @@ public class TexturasScreen extends Screen {
                 rebuild();
             });
         }
-        ghost(x0 + 4, y0 + 40 + Variantes.CATS.length * SIDE_ROW, SIDE_W - 8, SIDE_ROW, () -> {
+        ghost(x0 + 4, y0 + 40 + Variantes.CATS.length * srow, SIDE_W - 8, srow, () -> {
             view = view == 3 ? 0 : 3;
             varPage = 0;
             listAt = System.currentTimeMillis();
@@ -624,15 +625,15 @@ public class TexturasScreen extends Screen {
         g.fillGradient(x0 + 10, y0 + 35, x0 + SIDE_W - 10, y0 + 36, withAlpha(green(), 0x90), 0x10FFFFFF);
 
         for (int i = 0; i < Variantes.CATS.length; i++) {
-            int ry = y0 + 40 + i * SIDE_ROW;
+            int ry = y0 + 40 + i * srow;
             boolean sel = view <= 1 && cat == i;
-            boolean hov = inside(mx, my, x0 + 4, ry, SIDE_W - 8, SIDE_ROW);
-            sideRow(g, i, x0 + 4, ry, SIDE_W - 8, SIDE_ROW - 2, Variantes.CATS[i], String.valueOf(catCount(i)), sel, hov, false);
+            boolean hov = inside(mx, my, x0 + 4, ry, SIDE_W - 8, srow);
+            sideRow(g, i, x0 + 4, ry, SIDE_W - 8, srow - 2, Variantes.CATS[i], String.valueOf(catCount(i)), sel, hov, false);
         }
-        int hy = y0 + 40 + Variantes.CATS.length * SIDE_ROW;
+        int hy = y0 + 40 + Variantes.CATS.length * srow;
         g.fillGradient(x0 + 10, hy - 2, x0 + SIDE_W - 10, hy - 1, 0x10FFFFFF, withAlpha(green(), 0x60));
-        sideRow(g, 10, x0 + 4, hy + 1, SIDE_W - 8, SIDE_ROW - 2, "Mão (view model)", null, view == 3,
-                inside(mx, my, x0 + 4, hy, SIDE_W - 8, SIDE_ROW), false);
+        sideRow(g, 10, x0 + 4, hy + 1, SIDE_W - 8, srow - 2, "Mão (view model)", null, view == 3,
+                inside(mx, my, x0 + 4, hy, SIDE_W - 8, srow), false);
         sideRow(g, 11, x0 + 4, by - 24, SIDE_W - 8, 20, "Configurações", null, view == 2,
                 inside(mx, my, x0 + 4, by - 24, SIDE_W - 8, 20), true);
     }

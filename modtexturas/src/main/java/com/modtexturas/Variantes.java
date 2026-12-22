@@ -6,6 +6,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.server.packs.repository.PackRepository;
 
 import java.io.IOException;
@@ -37,7 +38,7 @@ public final class Variantes {
     public static final Variantes I = new Variantes();
 
     public static final String PACK_DIR = "ModTexturas-Escolhas";
-    public static final String[] CATS = {"Tudo", "Espadas", "Maçãs e totem", "Teia e lã", "Inventário", "Sons"};
+    public static final String[] CATS = {"Tudo", "Espadas", "Ferramentas", "Armaduras", "Comida", "Maçãs e totem", "Outros", "Inventário", "Sons"};
     private static final String[] ORDER = {"wooden_sword", "stone_sword", "iron_sword", "golden_sword",
             "copper_sword", "diamond_sword", "netherite_sword", "golden_apple", "enchanted_golden_apple", "totem_of_undying",
             "cobweb", "white_wool", "inventory", "hit", "crit"};
@@ -239,7 +240,7 @@ public final class Variantes {
                     it.tipo = "som";
                     it.id = grupo;
                     it.nome = nomes.getOrDefault(grupo, pretty(grupo));
-                    it.cat = 5;
+                    it.cat = 8;
                     for (Path vDir : list(gDir, true)) {
                         Var v = new Var();
                         v.file = nm(vDir);
@@ -252,19 +253,58 @@ public final class Variantes {
                     if (!it.vars.isEmpty()) items.add(it);
                 }
             }
-            items.sort(Comparator.comparingInt((Item i) -> {
-                int k = Arrays.asList(ORDER).indexOf(i.id);
-                return k < 0 ? 99 : k;
-            }).thenComparing(i -> i.nome.toLowerCase(Locale.ROOT)));
+            sortItems();
         } catch (Exception ignored) {
         }
     }
 
+    private void sortItems() {
+        items.sort(Comparator.comparingInt((Item i) -> {
+            int k = Arrays.asList(ORDER).indexOf(i.id);
+            return k < 0 ? 99 : k;
+        }).thenComparing(i -> i.nome.toLowerCase(Locale.ROOT)));
+    }
+
+    private boolean localized = false;
+
+    /**
+     * Usa os nomes do proprio jogo (no idioma dele) e esconde os itens que nao existem
+     * nesta versao do Minecraft. Roda uma vez, quando o menu abre (o idioma ja esta carregado).
+     */
+    public void localize() {
+        if (localized) return;
+        try {
+            if (!I18n.exists("item.minecraft.golden_apple")) return;
+            localized = true;
+            List<Item> keep = new ArrayList<>();
+            for (Item it : items) {
+                if (it.tipo.equals("item") || it.tipo.equals("block")) {
+                    String ki = "item.minecraft." + it.id, kb = "block.minecraft." + it.id;
+                    String nome = null;
+                    if (it.tipo.equals("item") && I18n.exists(ki)) nome = I18n.get(ki);
+                    else if (I18n.exists(kb)) nome = I18n.get(kb);
+                    else if (I18n.exists(ki)) nome = I18n.get(ki);
+                    if (nome == null) continue; // nao existe nesta versao
+                    it.nome = nome;
+                }
+                keep.add(it);
+            }
+            items.clear();
+            items.addAll(keep);
+            sortItems();
+        } catch (Throwable ignored) {
+        }
+    }
+
     private static int catOf(String tipo, String id) {
-        if (tipo.equals("gui")) return 4;
+        if (tipo.equals("gui")) return 7;
         if (id.endsWith("_sword")) return 1;
-        if (id.contains("apple") || id.contains("totem")) return 2;
-        return 3;
+        if (id.contains("apple") || id.contains("totem")) return 5;
+        if (id.matches(".*(pickaxe|_axe|shovel|_hoe|shears|fishing_rod|flint_and_steel|^bow|crossbow|trident|mace|brush|on_a_stick|spyglass).*")) return 2;
+        if (id.matches(".*(helmet|chestplate|leggings|boots|elytra|horse_armor|wolf_armor).*")) return 3;
+        if (!id.contains("bucket") && !id.contains("seeds")
+                && id.matches(".*(carrot|potato|bread|beef|porkchop|chicken|mutton|rabbit|cod|salmon|cookie|melon_slice|pumpkin_pie|cake|stew|soup|honey_bottle|beetroot|berries|dried_kelp|chorus_fruit|tropical_fish|pufferfish|rotten_flesh|spider_eye|steak).*")) return 4;
+        return 6;
     }
 
     private static String pretty(String s) {
