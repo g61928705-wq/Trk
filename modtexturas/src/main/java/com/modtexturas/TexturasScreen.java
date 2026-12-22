@@ -296,10 +296,10 @@ public class TexturasScreen extends Screen {
         // barra de baixo
         int bb = y0 + ph - 26;
         int n = pendingCount();
-        String st = n == 0 ? "Nenhuma mudança pendente" : n + (n == 1 ? " mudança pendente" : " mudanças pendentes");
-        g.drawString(font, st, x0 + LIST_W + 8, bb + 6, n == 0 ? DIM : 0xFFFFD34D);
-
         int ax = x0 + pw - 76 - 4 - 96 - 4 - 80;
+        String st = n == 0 ? "Nada pendente" : n + (n == 1 ? " pendente" : " pendentes");
+        g.drawString(font, fit(st, ax - (x0 + LIST_W + 8) - 6), x0 + LIST_W + 8, bb + 6, n == 0 ? DIM : 0xFFFFD34D);
+
         boolean ha = in(mx, my, ax, bb, 80, 20);
         rfill(g, ax, bb, ax + 80, bb + 20, n == 0 ? 0xFF2A2A2A : (ha ? GREEN_HI : GREEN));
         centered(g, "Aplicar", ax + 40, bb + 6, n == 0 ? DIM : 0xFF000000);
