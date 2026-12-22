@@ -120,6 +120,82 @@ public class TexturasScreen extends Screen {
         g.fill(x, y + 1, x2, y2 - 1, c);
     }
 
+    private final float[] sideHov = new float[16];
+    private final float[] tileHov = new float[64];
+
+    private static void ring(GuiGraphics g, int x, int y, int x2, int y2, int c) {
+        g.fill(x, y, x2, y + 1, c);
+        g.fill(x, y2 - 1, x2, y2, c);
+        g.fill(x, y + 1, x + 1, y2 - 1, c);
+        g.fill(x2 - 1, y + 1, x2, y2 - 1, c);
+    }
+
+    private static int mix(int a, int b, float t) {
+        int r = (int) (((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t);
+        int gg = (int) (((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t);
+        int bl = (int) ((a & 255) * (1 - t) + (b & 255) * t);
+        return 0xFF000000 | (r << 16) | (gg << 8) | bl;
+    }
+
+    /** Botao com degrade, relevo e brilho no topo. */
+    private void button(GuiGraphics g, int x, int y, int w, int h, String label, boolean hov, boolean accent, boolean enabled, boolean glow) {
+        int top, bot, tc;
+        if (!enabled) {
+            top = 0xFF2C2C2C;
+            bot = 0xFF1F1F1F;
+            tc = DIM;
+        } else if (accent) {
+            top = hov ? mix(greenHi(), 0xFFFFFFFF, 0.2f) : greenHi();
+            bot = hov ? greenHi() : green();
+            tc = onAccent();
+        } else {
+            top = hov ? 0xFF4A4A4A : 0xFF3A3A3A;
+            bot = hov ? 0xFF343434 : 0xFF262626;
+            tc = WHITE;
+        }
+        if (glow) {
+            float p = (float) (0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 320.0));
+            for (int i = 1; i <= 3; i++) {
+                ring(g, x - i, y - i, x + w + i, y + h + i, withAlpha(green(), (int) ((0x50 - i * 0x14) * (0.5 + 0.5 * p))));
+            }
+        }
+        g.fill(x + 1, y + h, x + w - 1, y + h + 1, 0x66000000);
+        g.fillGradient(x, y, x + w, y + h, top, bot);
+        g.fill(x + 1, y, x + w - 1, y + 1, 0x38FFFFFF);
+        if (hov && enabled) ring(g, x, y, x + w, y + h, 0x30FFFFFF);
+        g.drawString(font, label, x + (w - font.width(label)) / 2, y + (h - 8) / 2 + 1, tc);
+    }
+
+    private void checker(GuiGraphics g, int x, int y, int w, int h) {
+        int s = 6;
+        g.fill(x, y, x + w, y + h, 0xFF121212);
+        for (int yy = 0; yy < h; yy += s) {
+            for (int xx = 0; xx < w; xx += s) {
+                if (((xx / s) + (yy / s)) % 2 == 0) {
+                    g.fill(x + xx, y + yy, Math.min(x + w, x + xx + s), Math.min(y + h, y + yy + s), 0xFF1A1A1A);
+                }
+            }
+        }
+    }
+
+    private void checkBadge(GuiGraphics g, int x, int y) {
+        g.fill(x + 1, y, x + 11, y + 12, green());
+        g.fill(x, y + 1, x + 12, y + 11, green());
+        int c = onAccent();
+        g.fill(x + 2, y + 6, x + 4, y + 8, c);
+        g.fill(x + 3, y + 7, x + 5, y + 9, c);
+        g.fill(x + 4, y + 6, x + 6, y + 8, c);
+        g.fill(x + 5, y + 5, x + 7, y + 7, c);
+        g.fill(x + 6, y + 4, x + 8, y + 6, c);
+        g.fill(x + 7, y + 3, x + 9, y + 5, c);
+    }
+
+    private int catCount(int c) {
+        int n = 0;
+        for (Variantes.Item it : V.items) if (c == 0 || it.cat == c) n++;
+        return n;
+    }
+
     private String fit(String s, int w) {
         return font.plainSubstrByWidth(s, w);
     }
@@ -233,12 +309,14 @@ public class TexturasScreen extends Screen {
         int py = by - 18;
         boolean h1 = inside(mx, my, x0 + pw - 62, py, 26, 14);
         boolean h2 = inside(mx, my, x0 + pw - 32, py, 26, 14);
-        rfill(g, x0 + pw - 62, py, x0 + pw - 36, py + 14, h1 ? 0xFF404040 : 0xCC2A2A2A);
-        rfill(g, x0 + pw - 32, py, x0 + pw - 6, py + 14, h2 ? 0xFF404040 : 0xCC2A2A2A);
-        centered(g, "<", x0 + pw - 49, py + 3, WHITE);
-        centered(g, ">", x0 + pw - 19, py + 3, WHITE);
-        String s = (page + 1) + "/" + pages;
-        g.drawString(font, s, x0 + pw - 68 - font.width(s), py + 3, DIM);
+        button(g, x0 + pw - 62, py, 26, 14, "<", h1, false, true, false);
+        button(g, x0 + pw - 32, py, 26, 14, ">", h2, false, true, false);
+        int shownDots = Math.min(pages, 12);
+        int dx = x0 + pw - 70 - shownDots * 8;
+        for (int i = 0; i < shownDots; i++) {
+            boolean on = i == page || (pages > 12 && i == page * 12 / pages);
+            g.fill(dx + i * 8, py + 5, dx + i * 8 + (on ? 6 : 4), py + 9, on ? green() : 0x55FFFFFF);
+        }
     }
 
     private void initList() {
@@ -345,17 +423,13 @@ public class TexturasScreen extends Screen {
         ViewModel vm = ViewModel.I;
         g.drawString(font, Component.literal("Mão (view model)").withStyle(ChatFormatting.BOLD), mainX + 10, y0 + 10, WHITE);
         boolean ht = inside(mx, my, mainX + 10, y0 + 28, 84, 14);
-        rfill(g, mainX + 10, y0 + 28, mainX + 94, y0 + 42, vm.on ? (ht ? greenHi() : green()) : (ht ? 0xFF404040 : HOVER));
-        String tl = vm.on ? "Ligado" : "Desligado";
-        g.drawString(font, tl, mainX + 10 + (84 - font.width(tl)) / 2, y0 + 31, vm.on ? onAccent() : WHITE);
+        button(g, mainX + 10, y0 + 28, 84, 14, vm.on ? "Ligado" : "Desligado", ht, vm.on, true, false);
         boolean hr = inside(mx, my, x0 + pw - 94, y0 + 28, 84, 14);
-        rfill(g, x0 + pw - 94, y0 + 28, x0 + pw - 10, y0 + 42, hr ? 0xFF404040 : HOVER);
-        g.drawString(font, "Restaurar", x0 + pw - 94 + (84 - font.width("Restaurar")) / 2, y0 + 31, WHITE);
+        button(g, x0 + pw - 94, y0 + 28, 84, 14, "Restaurar", hr, false, true, false);
         for (int i = 0; i < 5; i++) {
             boolean on = vm.style == i;
             boolean hv = inside(mx, my, hsX[i], y0 + 46, hsW[i], 14);
-            rfill(g, hsX[i], y0 + 46, hsX[i] + hsW[i], y0 + 60, on ? green() : (hv ? 0xFF404040 : 0xCC2A2A2A));
-            g.drawString(font, HAND_STYLES[i], hsX[i] + 7, y0 + 49, on ? onAccent() : WHITE);
+            button(g, hsX[i], y0 + 46, hsW[i], 14, HAND_STYLES[i], hv, on, true, false);
         }
         int rows = handRowsVisible();
         int n = ViewModel.LABELS.length;
@@ -370,10 +444,8 @@ public class TexturasScreen extends Screen {
             g.drawString(font, fit(ViewModel.LABELS[idx], plusX - 70 - (mainX + 10)), mainX + 10, ry + 3, tc);
             boolean hm = inside(mx, my, plusX - 66, ry, 14, 14);
             boolean hp = inside(mx, my, plusX, ry, 14, 14);
-            rfill(g, plusX - 66, ry, plusX - 52, ry + 14, hm ? 0xFF404040 : 0xCC2A2A2A);
-            rfill(g, plusX, ry, plusX + 14, ry + 14, hp ? 0xFF404040 : 0xCC2A2A2A);
-            centered(g, "-", plusX - 59, ry + 3, WHITE);
-            centered(g, "+", plusX + 7, ry + 3, WHITE);
+            button(g, plusX - 66, ry, 14, 14, "-", hm, false, true, false);
+            button(g, plusX, ry, 14, 14, "+", hp, false, true, false);
             centered(g, vm.show(idx), plusX - 26, ry + 3, live ? WHITE : tc);
         }
         if (vm.style != 4) {
@@ -459,8 +531,12 @@ public class TexturasScreen extends Screen {
         frameDt = Math.min(0.1f, (nowMs - lastFrame) / 1000f);
         lastFrame = nowMs;
 
+        float pulse = (float) (0.5 + 0.5 * Math.sin(nowMs / 900.0));
+        g.fill(x0 - 6, y0 - 6, x0 + pw + 6, y0 + ph + 6, 0x20000000);
         g.fill(x0 - 4, y0 - 4, x0 + pw + 4, y0 + ph + 4, 0x30000000);
-        g.fill(x0 - 2, y0 - 2, x0 + pw + 2, y0 + ph + 2, 0x55000000);
+        for (int i = 1; i <= 5; i++) {
+            ring(g, x0 - i, y0 - i, x0 + pw + i, y0 + ph + i, withAlpha(green(), (int) ((0x46 - i * 0x0C) * (0.55 + 0.45 * pulse))));
+        }
         // fundo
         g.fill(x0, y0, x0 + pw, y0 + ph, 0xFF0A0A0A);
         if (V.bg >= 0) {
@@ -475,8 +551,11 @@ public class TexturasScreen extends Screen {
         }
         g.fill(mainX, y0, x0 + pw, by, V.bg >= 0 ? 0xB8000000 : 0x66000000);
         g.fill(x0, y0, x0 + SIDE_W, by, V.bg >= 0 ? 0xD0000000 : 0xA6000000);
+        g.fillGradient(mainX, y0 + 3, x0 + pw, by, 0x00000000, 0x55000000);
+        g.fillGradient(x0, y0 + 3, x0 + SIDE_W, by, (green() & 0x00FFFFFF) | 0x18000000, 0x00000000);
+        g.fill(x0 + SIDE_W - 1, y0 + 3, x0 + SIDE_W, by, withAlpha(green(), 0x40));
         g.fill(x0, y0, x0 + pw, y0 + 3, green());
-        g.fillGradient(x0, y0 + 3, x0 + pw, y0 + 44, (green() & 0x00FFFFFF) | 0x48000000, green() & 0x00FFFFFF);
+        g.fillGradient(x0, y0 + 3, x0 + pw, y0 + 48, (green() & 0x00FFFFFF) | 0x58000000, green() & 0x00FFFFFF);
         int shx = x0 + (int) ((nowMs / 14) % (pw + 120)) - 60;
         for (int k = 0; k < 3; k++) {
             int a = Math.max(x0, shx - 20 + k * 14), b = Math.min(x0 + pw, shx + 20 - k * 14);
@@ -506,35 +585,56 @@ public class TexturasScreen extends Screen {
         }
     }
 
+    private void sideRow(GuiGraphics g, int idx, int x, int y, int w, int h, String label, String badge, boolean sel, boolean hov, boolean accentText) {
+        sideHov[idx] += ((hov ? 1f : 0f) - sideHov[idx]) * Math.min(1f, frameDt * 14f);
+        float hv = sideHov[idx];
+        if (sel) {
+            for (int k = 0; k < 14; k++) {
+                int sx = x + k * ((w) / 14);
+                g.fill(sx, y, Math.min(x + w, sx + (w / 14) + 1), y + h, withAlpha(green(), (int) (0x44 * (1 - k / 14f))));
+            }
+            g.fill(x, y + 1, x + 2, y + h - 1, green());
+        } else if (hv > 0.02f) {
+            rfill(g, x, y, x + w, y + h, withAlpha(0xFFFFFF, (int) (0x16 * hv)));
+        }
+        int off = (int) (hv * 3);
+        int tc = sel ? WHITE : mix(GRAY, WHITE, hv);
+        if (accentText && sel) tc = green();
+        g.drawString(font, label, x + 8 + off, y + (h - 8) / 2 + 1, tc);
+        if (badge != null) {
+            int bw = font.width(badge) + 8;
+            int bx = x + w - bw - 4;
+            rfill(g, bx, y + 3, bx + bw, y + h - 3, sel ? withAlpha(green(), 0x70) : 0x38FFFFFF);
+            g.drawString(font, badge, bx + 4, y + (h - 8) / 2 + 1, sel ? onAccentOr(WHITE) : DIM);
+        }
+    }
+
+    private int onAccentOr(int c) {
+        return c;
+    }
+
     private void drawSidebar(GuiGraphics g, int mx, int my) {
+        float lp = (float) (0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 700.0));
+        rfill(g, x0 + 9, y0 + 7, x0 + 23, y0 + 21, withAlpha(green(), (int) (0x30 + 0x30 * lp)));
         rfill(g, x0 + 10, y0 + 8, x0 + 22, y0 + 20, green());
         g.fill(x0 + 13, y0 + 11, x0 + 19, y0 + 17, onAccent());
         g.fill(x0 + 15, y0 + 13, x0 + 17, y0 + 15, green());
-        g.drawString(font, Component.literal("Mod Texturas").withStyle(ChatFormatting.BOLD), x0 + 27, y0 + 10, green());
+        g.drawString(font, Component.literal("Mod Texturas").withStyle(ChatFormatting.BOLD), x0 + 28, y0 + 10, green());
         g.drawString(font, V.items.size() + " itens e sons", x0 + 10, y0 + 24, DIM);
-        g.fill(x0 + 10, y0 + 35, x0 + SIDE_W - 10, y0 + 36, 0x22FFFFFF);
+        g.fillGradient(x0 + 10, y0 + 35, x0 + SIDE_W - 10, y0 + 36, withAlpha(green(), 0x90), 0x10FFFFFF);
 
         for (int i = 0; i < Variantes.CATS.length; i++) {
             int ry = y0 + 40 + i * SIDE_ROW;
             boolean sel = view <= 1 && cat == i;
             boolean hov = inside(mx, my, x0 + 4, ry, SIDE_W - 8, SIDE_ROW);
-            if (sel) rfill(g, x0 + 4, ry, x0 + SIDE_W - 4, ry + SIDE_ROW - 2, 0xFF262626);
-            else if (hov) rfill(g, x0 + 4, ry, x0 + SIDE_W - 4, ry + SIDE_ROW - 2, 0xFF181818);
-            if (sel) g.fill(x0 + 4, ry + 2, x0 + 6, ry + SIDE_ROW - 4, green());
-            g.drawString(font, Variantes.CATS[i], x0 + 12, ry + 4, sel ? WHITE : GRAY);
+            sideRow(g, i, x0 + 4, ry, SIDE_W - 8, SIDE_ROW - 2, Variantes.CATS[i], String.valueOf(catCount(i)), sel, hov, false);
         }
         int hy = y0 + 40 + Variantes.CATS.length * SIDE_ROW;
-        boolean hh = inside(mx, my, x0 + 4, hy, SIDE_W - 8, SIDE_ROW);
-        boolean hon = view == 3;
-        if (hon) rfill(g, x0 + 4, hy, x0 + SIDE_W - 4, hy + SIDE_ROW - 2, 0xFF262626);
-        else if (hh) rfill(g, x0 + 4, hy, x0 + SIDE_W - 4, hy + SIDE_ROW - 2, 0xFF181818);
-        if (hon) g.fill(x0 + 4, hy + 2, x0 + 6, hy + SIDE_ROW - 4, green());
-        g.drawString(font, "Mão (view model)", x0 + 12, hy + 4, hon ? WHITE : GRAY);
-        boolean hs = inside(mx, my, x0 + 4, by - 24, SIDE_W - 8, 20);
-        boolean on = view == 2;
-        if (on) rfill(g, x0 + 4, by - 24, x0 + SIDE_W - 4, by - 4, 0xFF262626);
-        else if (hs) rfill(g, x0 + 4, by - 24, x0 + SIDE_W - 4, by - 4, 0xFF181818);
-        g.drawString(font, "Configurações", x0 + 12, by - 18, on ? green() : GRAY);
+        g.fillGradient(x0 + 10, hy - 2, x0 + SIDE_W - 10, hy - 1, 0x10FFFFFF, withAlpha(green(), 0x60));
+        sideRow(g, 10, x0 + 4, hy + 1, SIDE_W - 8, SIDE_ROW - 2, "Mão (view model)", null, view == 3,
+                inside(mx, my, x0 + 4, hy, SIDE_W - 8, SIDE_ROW), false);
+        sideRow(g, 11, x0 + 4, by - 24, SIDE_W - 8, 20, "Configurações", null, view == 2,
+                inside(mx, my, x0 + 4, by - 24, SIDE_W - 8, 20), true);
     }
 
     private void drawThumb(GuiGraphics g, Variantes.Item it, String file, int x, int y, int sz) {
@@ -602,22 +702,35 @@ public class TexturasScreen extends Screen {
             if (r < rowHov.length) rowHov[r] += ((hov ? 1f : 0f) - rowHov[r]) * Math.min(1f, frameDt * 14f);
             float hv = r < rowHov.length ? rowHov[r] : (hov ? 1f : 0f);
             int rx = mainX + 6 + off;
-            rfill(g, rx, ry, x0 + pw - 6 + off, ry + ROW_H - 2, withAlpha(0xFFFFFF, (int) ((0x10 + 0x28 * hv) * ease)));
-            if (hv > 0.05f) g.fill(rx, ry + 2, rx + 2, ry + ROW_H - 4, withAlpha(green(), (int) (hv * 255 * ease)));
+            int rx2 = x0 + pw - 6 + off;
+            g.fillGradient(rx + 1, ry, rx2 - 1, ry + ROW_H - 2, withAlpha(mix(0x1E1E1E, 0x3A3A3A, hv) & 0xFFFFFF, (int) (0xC8 * ease)),
+                    withAlpha(mix(0x151515, 0x2A2A2A, hv) & 0xFFFFFF, (int) (0xC8 * ease)));
+            g.fill(rx + 1, ry, rx2 - 1, ry + 1, withAlpha(0xFFFFFF, (int) ((0x14 + 0x14 * hv) * ease)));
+            if (hv > 0.05f) {
+                ring(g, rx, ry, rx2, ry + ROW_H - 2, withAlpha(green(), (int) (hv * 0x66 * ease)));
+                g.fill(rx, ry + 2, rx + 2, ry + ROW_H - 4, withAlpha(green(), (int) (hv * 255 * ease)));
+            }
             String pf = pend.get(it.key());
-            drawThumb(g, it, pf, rx + 6, ry + 2, 20);
-            g.drawString(font, fit(it.nome, mainW - 130), rx + 32, ry + 4, withAlpha(0xFFFFFF, al));
+            boolean changed = !Objects.equals(V.choice.get(it.key()), pf);
+            int tx = rx + 6, ty = ry + 2;
+            g.fill(tx - 1, ty - 1, tx + 21, ty + 21, withAlpha(changed ? YEL : (pf != null ? green() : 0x666666), (int) (0x90 * ease)));
+            drawThumb(g, it, pf, tx, ty, 20);
+            g.drawString(font, fit(it.nome, mainW - 140), rx + 32, ry + 4, withAlpha(0xFFFFFF, al));
             String sub;
             Variantes.Var pv = pf == null ? null : V.findVar(it.key(), pf);
             if (pf == null) sub = "Original";
             else {
                 sub = pv != null ? pv.label : pf;
             }
-            boolean changed = !Objects.equals(V.choice.get(it.key()), pf);
             int sc = pf == null ? DIM : (changed ? YEL : green());
-            g.drawString(font, fit(sub, mainW - 130), rx + 32, ry + 14, withAlpha(sc, al));
-            String n = it.vars.size() + (it.vars.size() == 1 ? " opção" : " opções");
-            g.drawString(font, n, x0 + pw - 14 - font.width(n) + off, ry + 8, withAlpha(0xA8A8A8, al));
+            g.drawString(font, fit(sub, mainW - 140), rx + 32, ry + 14, withAlpha(sc, al));
+            String n = String.valueOf(it.vars.size());
+            int nw = font.width(n) + 10;
+            int chev = (int) (hv * 3);
+            int nx = rx2 - 18 - nw - chev;
+            rfill(g, nx, ry + 6, nx + nw, ry + 18, withAlpha(green(), (int) (0x38 * ease)));
+            g.drawString(font, n, nx + 5, ry + 8, withAlpha(0xFFFFFF, al));
+            g.drawString(font, ">", rx2 - 12 - chev, ry + 8, withAlpha(hv > 0.3f ? green() : 0x888888, al));
         }
         drawPager(g, mx, my, pages, listPage);
     }
@@ -625,15 +738,12 @@ public class TexturasScreen extends Screen {
     private void drawDetail(GuiGraphics g, int mx, int my) {
         Variantes.Item it = byKey(detailKey);
         boolean hb = inside(mx, my, mainX + 10, y0 + 8, 56, 14);
-        rfill(g, mainX + 10, y0 + 8, mainX + 66, y0 + 22, hb ? 0xFF404040 : 0xCC2A2A2A);
-        g.drawString(font, "< Voltar", mainX + 10 + (56 - font.width("< Voltar")) / 2, y0 + 11, WHITE);
+        button(g, mainX + 10, y0 + 8, 56, 14, "< Voltar", hb, false, true, false);
         if (it == null) return;
         g.drawString(font, Component.literal(fit(it.nome, mainW - 90)).withStyle(ChatFormatting.BOLD), mainX + 74, y0 + 11, WHITE);
         if (it.tipo.equals("gui")) {
             boolean hl = inside(mx, my, x0 + pw - 104, y0 + 8, 94, 14);
-            rfill(g, x0 + pw - 104, y0 + 8, x0 + pw - 10, y0 + 22, V.invLines ? (hl ? greenHi() : green()) : (hl ? 0xFF404040 : HOVER));
-            String ll = V.invLines ? "Linhas: sim" : "Linhas: não";
-            g.drawString(font, ll, x0 + pw - 104 + (94 - font.width(ll)) / 2, y0 + 11, V.invLines ? onAccent() : WHITE);
+            button(g, x0 + pw - 104, y0 + 8, 94, 14, V.invLines ? "Linhas: sim" : "Linhas: não", hl, V.invLines, true, false);
         }
         String info = it.vars.size() + (it.vars.size() == 1 ? " opção" : " opções") + " · toque para escolher";
         g.drawString(font, fit(info, mainW - 20), mainX + 10, y0 + 28, GRAY);
@@ -658,20 +768,29 @@ public class TexturasScreen extends Screen {
             boolean picked = Objects.equals(file, escolhida);
             boolean applied = Objects.equals(file, atual);
             boolean hov = inside(mx, my, cx, cy, TILE_W, TILE_H);
-            if (hov) rfill(g, cx - 3, cy - 3, cx + TILE_W + 3, cy + TILE_H + 3, withAlpha(green(), 0x44));
-            if (picked) rfill(g, cx - 1, cy - 1, cx + TILE_W + 1, cy + TILE_H + 1,
-                    withAlpha(green(), 0xB0 + (int) (0x4F * (0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 260.0)))));
+            if (k < tileHov.length) tileHov[k] += ((hov ? 1f : 0f) - tileHov[k]) * Math.min(1f, frameDt * 14f);
+            float th2 = k < tileHov.length ? tileHov[k] : (hov ? 1f : 0f);
+            cy -= (int) (th2 * 2);
+            if (th2 > 0.02f) {
+                for (int i = 1; i <= 3; i++) ring(g, cx - i, cy - i, cx + TILE_W + i, cy + TILE_H + i, withAlpha(green(), (int) (th2 * (0x44 - i * 0x10))));
+            }
+            if (picked) {
+                float pp = (float) (0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 260.0));
+                for (int i = 1; i <= 2; i++) ring(g, cx - i, cy - i, cx + TILE_W + i, cy + TILE_H + i, withAlpha(green(), (int) ((0xA0 - i * 0x30) * (0.6 + 0.4 * pp))));
+                rfill(g, cx - 1, cy - 1, cx + TILE_W + 1, cy + TILE_H + 1, green());
+            }
             int o = picked ? 1 : 0;
-            rfill(g, cx + o, cy + o, cx + TILE_W - o, cy + TILE_H - o, hov ? 0xE03A3A3A : 0xD01E1E1E);
+            g.fillGradient(cx + o, cy + o, cx + TILE_W - o, cy + TILE_H - o, mix(0x262626, 0x3C3C3C, th2), mix(0x181818, 0x242424, th2));
+            g.fill(cx + o + 1, cy + o, cx + TILE_W - o - 1, cy + o + 1, 0x30FFFFFF);
             int ax = cx + (TILE_W - 52) / 2, ay = cy + 6;
             String name;
+            checker(g, ax, ay, 52, 52);
+            ring(g, ax - 1, ay - 1, ax + 53, ay + 53, picked ? withAlpha(green(), 0xC0) : 0x33FFFFFF);
             if (e == 0) {
-                g.fill(ax, ay, ax + 52, ay + 52, 0xFF0C0C0C);
                 centered(g, "Original", cx + TILE_W / 2, ay + 22, DIM);
                 name = "Padrão";
             } else {
                 Variantes.Var v = it.vars.get(e - 1);
-                g.fill(ax, ay, ax + 52, ay + 52, 0xFF0C0C0C);
                 if (it.isSound()) {
                     drawBars(g, ax + 6, ay + 46, 40, picked || hov ? greenHi() : green(), picked || hov);
                 } else {
@@ -682,9 +801,13 @@ public class TexturasScreen extends Screen {
                 }
                 name = v.label;
             }
-            centered(g, fit(name, TILE_W - 6), cx + TILE_W / 2, cy + 62, picked ? WHITE : GRAY);
-            if (applied) centered(g, "em uso", cx + TILE_W / 2, cy + 71, green());
-            else if (picked) centered(g, "escolhida", cx + TILE_W / 2, cy + 71, YEL);
+            if (picked) checkBadge(g, cx + TILE_W - 15, cy + 3);
+            centered(g, fit(name, TILE_W - 6), cx + TILE_W / 2, cy + 62, picked ? WHITE : mix(GRAY, WHITE, th2));
+            if (applied) {
+                int pwid = font.width("em uso") + 8;
+                rfill(g, cx + (TILE_W - pwid) / 2, cy + 69, cx + (TILE_W + pwid) / 2, cy + 79, withAlpha(green(), 0x55));
+                centered(g, "em uso", cx + TILE_W / 2, cy + 70, green());
+            } else if (picked) centered(g, "escolhida", cx + TILE_W / 2, cy + 70, YEL);
         }
         drawPager(g, mx, my, pages, varPage);
     }
@@ -694,8 +817,7 @@ public class TexturasScreen extends Screen {
         for (int i = 0; i < TABS.length; i++) {
             boolean on = tab == i;
             boolean hv = inside(mx, my, tabX(i), y0 + 28, 58, 14);
-            rfill(g, tabX(i), y0 + 28, tabX(i) + 58, y0 + 42, on ? green() : (hv ? 0xFF3A3A3A : HOVER));
-            g.drawString(font, TABS[i], tabX(i) + (58 - font.width(TABS[i])) / 2, y0 + 31, on ? onAccent() : WHITE);
+            button(g, tabX(i), y0 + 28, 58, 14, TABS[i], hv, on, true, false);
         }
         if (tab == 0) {
             g.drawString(font, "Tamanho do menu", mainX + 10, y0 + 50, GRAY);
@@ -703,8 +825,7 @@ public class TexturasScreen extends Screen {
                 int bx = mainX + 10 + i * 76;
                 boolean on = V.size == i;
                 boolean hv = inside(mx, my, bx, y0 + 62, 70, 20);
-                rfill(g, bx, y0 + 62, bx + 70, y0 + 82, on ? green() : (hv ? 0xFF404040 : HOVER));
-                g.drawString(font, SIZES[i], bx + (70 - font.width(SIZES[i])) / 2, y0 + 68, on ? onAccent() : WHITE);
+                button(g, bx, y0 + 62, 70, 20, SIZES[i], hv, on, true, false);
             }
             g.drawString(font, fit("Tecla para abrir: U (mude em Opções > Controles)", mainW - 20), mainX + 10, y0 + 96, DIM);
             g.drawString(font, fit("As escolhas ficam salvas e voltam sozinhas.", mainW - 20), mainX + 10, y0 + 110, DIM);
@@ -737,23 +858,21 @@ public class TexturasScreen extends Screen {
     }
 
     private void drawBottom(GuiGraphics g, int mx, int my) {
-        g.fill(x0, by, x0 + pw, y0 + ph, 0xE6101010);
-        g.fill(x0, by, x0 + pw, by + 1, 0x22FFFFFF);
+        g.fillGradient(x0, by, x0 + pw, y0 + ph, 0xF0161616, 0xF0090909);
+        g.fillGradient(x0, by, x0 + pw, by + 1, withAlpha(green(), 0x70), 0x22FFFFFF);
         int bb = by + 7;
         int n = pendingCount();
         int ax = x0 + pw - 66 - 4 - 92 - 4 - 70;
         String st = n == 0 ? "Nada pendente" : n + (n == 1 ? " pendente" : " pendentes");
-        g.drawString(font, fit(st, ax - (x0 + 10) - 6), x0 + 10, bb + 6, n == 0 ? DIM : YEL);
-        boolean ha = inside(mx, my, ax, bb, 70, 20);
-        rfill(g, ax, bb, ax + 70, bb + 20, n == 0 ? 0xFF2A2A2A : (ha ? greenHi() : green()));
-        centered(g, "Aplicar", ax + 35, bb + 6, n == 0 ? DIM : onAccent());
+        if (n > 0) {
+            int da = 0x90 + (int) (0x6F * (0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 250.0)));
+            g.fill(x0 + 10, bb + 7, x0 + 15, bb + 12, withAlpha(YEL, da));
+        }
+        g.drawString(font, fit(st, ax - (x0 + 24) - 6), x0 + (n > 0 ? 20 : 10), bb + 6, n == 0 ? DIM : YEL);
+        button(g, ax, bb, 70, 20, "Aplicar", inside(mx, my, ax, bb, 70, 20), true, n != 0, n != 0);
         int rx = x0 + pw - 66 - 4 - 92;
-        boolean hr = inside(mx, my, rx, bb, 92, 20);
-        rfill(g, rx, bb, rx + 92, bb + 20, hr ? 0xFF404040 : HOVER);
-        centered(g, "Tudo original", rx + 46, bb + 6, WHITE);
+        button(g, rx, bb, 92, 20, "Tudo original", inside(mx, my, rx, bb, 92, 20), false, true, false);
         int fx = x0 + pw - 66;
-        boolean hf = inside(mx, my, fx, bb, 60, 20);
-        rfill(g, fx, bb, fx + 60, bb + 20, hf ? 0xFF404040 : HOVER);
-        centered(g, "Fechar", fx + 30, bb + 6, WHITE);
+        button(g, fx, bb, 60, 20, "Fechar", inside(mx, my, fx, bb, 60, 20), false, true, false);
     }
 }
