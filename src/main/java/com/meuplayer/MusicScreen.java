@@ -90,11 +90,11 @@ public class MusicScreen extends Screen {
     private static final String[] SORTS = {"A-Z", "Z-A", "Original"};
     private static final int[] SLEEP_MINS = {0, 15, 30, 60};
     private static final String[] SIZES = {"Pequeno", "Médio", "Grande"};
-    private static final String[] TABS = {"Geral", "Visual", "Letras", "Extras", "Teclas"};
+    private static final String[] TABS = {"Geral", "Visual", "Letras", "Extras", "Teclas", "Karaokê"};
     private static final String[] KEY_LABELS = {"Pausar", "Próxima", "Anterior", "Mix", "Loop", "Favoritar",
             "Aleatória", "Volume +", "Volume -", "Pág. anterior", "Pág. seguinte"};
     private static int settingsTab = 0;
-    private int tabX[] = new int[5], tabW[] = new int[5];
+    private int tabX[] = new int[6], tabW[] = new int[6];
     private int sTop, szX, szW;
     private static final String[] CHIPS = {"Todas", "Normais", "Speed Up / Grave"};
 
@@ -651,9 +651,9 @@ public class MusicScreen extends Screen {
 
     private void settingsLayout() {
         int tx = mainX + 10;
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 6; i++) {
             tabX[i] = tx;
-            tabW[i] = font.width(TABS[i]) + 16;
+            tabW[i] = font.width(TABS[i]) + 12;
             tx += tabW[i] + 4;
         }
         sTop = y0 + 48;
@@ -678,7 +678,7 @@ public class MusicScreen extends Screen {
 
     private void settingsWidgets() {
         settingsLayout();
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 6; i++) {
             final int fi = i;
             ghost(tabX[i], y0 + 28, tabW[i], 14, () -> {
                 settingsTab = fi;
@@ -732,6 +732,37 @@ public class MusicScreen extends Screen {
                     Config.INSTANCE.save();
                 });
             }
+        } else if (settingsTab == 5) {
+            ghost(mainX + 10, sTop, 170, 16, () -> {
+                Config.INSTANCE.lyrics = !Config.INSTANCE.lyrics;
+                Config.INSTANCE.save();
+                if (Config.INSTANCE.lyrics) Lyrics.INSTANCE.refetchIfNeeded();
+            });
+            ghost(mainX + 186, sTop, mainW - 196, 16, () -> {
+                Config.INSTANCE.lyricsMenu = !Config.INSTANCE.lyricsMenu;
+                Config.INSTANCE.save();
+                if (Config.INSTANCE.lyricsMenu) Lyrics.INSTANCE.refetchIfNeeded();
+            });
+            ghost(mainX + 10, sTop + 20, 170, 16, () -> {
+                Config.INSTANCE.lyricsPos = (Config.INSTANCE.lyricsPos + 1) % 3;
+                Config.INSTANCE.save();
+            });
+            ghost(mainX + 186, sTop + 20, mainW - 196, 16, () -> {
+                Lyrics.INSTANCE.refetch();
+                setStatus("Buscando a letra de novo...", false);
+            });
+            ghost(mainX + 10, sTop + 56, 30, 16, () -> {
+                Config.INSTANCE.lyricsOffsetMs = Math.max(-10000, Config.INSTANCE.lyricsOffsetMs - 250);
+                Config.INSTANCE.save();
+            });
+            ghost(mainX + 120, sTop + 56, 30, 16, () -> {
+                Config.INSTANCE.lyricsOffsetMs = Math.min(10000, Config.INSTANCE.lyricsOffsetMs + 250);
+                Config.INSTANCE.save();
+            });
+            ghost(mainX + 156, sTop + 56, 50, 16, () -> {
+                Config.INSTANCE.lyricsOffsetMs = 0;
+                Config.INSTANCE.save();
+            });
         } else if (settingsTab == 4) {
             int colW = (mainW - 20 - 8) / 2;
             for (int i = 0; i < 11; i++) {
@@ -1307,11 +1338,11 @@ public class MusicScreen extends Screen {
         g.drawString(font, Component.literal("Configurações").withStyle(ChatFormatting.BOLD), mainX + 10, y0 + 10, WHITE);
 
         // abas
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 6; i++) {
             boolean on = settingsTab == i;
             boolean hv = inside(mx, my, tabX[i], y0 + 28, tabW[i], 14);
             rfill(g, tabX[i], y0 + 28, tabX[i] + tabW[i], y0 + 42, on ? green() : (hv ? 0xFF3A3A3A : HOVER));
-            g.drawString(font, TABS[i], tabX[i] + 8, y0 + 31, on ? onAccent() : WHITE);
+            g.drawString(font, TABS[i], tabX[i] + 6, y0 + 31, on ? onAccent() : WHITE);
         }
 
         if (settingsTab == 0) {
@@ -1381,6 +1412,29 @@ public class MusicScreen extends Screen {
             text(g, "Exemplo:", mainX + 10, sTop + 82, GRAY);
             text(g, "Comedinha ficou bravo 2 Grave Speed Up", mainX + 10, sTop + 96, tc());
             text(g, "Tocando agora - Os Barões da Pisadinha", mainX + 10, sTop + 110, tc());
+        } else if (settingsTab == 5) {
+            Config cf = Config.INSTANCE;
+            pill(g, mx, my, mainX + 10, sTop, 170, "Letra no jogo: " + (cf.lyrics ? "sim" : "não"), cf.lyrics);
+            pill(g, mx, my, mainX + 186, sTop, mainW - 196, "Letra no menu: " + (cf.lyricsMenu ? "sim" : "não"), cf.lyricsMenu);
+            String[] ps = {"embaixo", "em cima", "no meio"};
+            pill(g, mx, my, mainX + 10, sTop + 20, 170, "Posição: " + ps[cf.lyricsPos % 3], true);
+            pill(g, mx, my, mainX + 186, sTop + 20, mainW - 196, "Buscar de novo", true);
+            text(g, "Atraso da letra (se estiver adiantada ou atrasada)", mainX + 10, sTop + 44, GRAY);
+            pill(g, mx, my, mainX + 10, sTop + 56, 30, "-", true);
+            String ov = String.format("%+.2f s", cf.lyricsOffsetMs / 1000f);
+            text(g, ov, mainX + 46, sTop + 60, tc());
+            pill(g, mx, my, mainX + 120, sTop + 56, 30, "+", true);
+            pill(g, mx, my, mainX + 156, sTop + 56, 50, "zerar", true);
+            Lyrics.Status st = Lyrics.INSTANCE.status();
+            String sl = st == Lyrics.Status.FOUND ? "Letra encontrada (" + Lyrics.INSTANCE.lineCount() + " linhas)"
+                    : st == Lyrics.Status.SEARCHING ? "Buscando a letra..."
+                    : st == Lyrics.Status.MISSING ? "Não achei letra pra essa música" : "Toque uma música pra buscar a letra";
+            text(g, fit(sl, mainW - 20), mainX + 10, sTop + 84, st == Lyrics.Status.FOUND ? green() : GRAY);
+            String ml = Lyrics.INSTANCE.menuLine();
+            if (ml != null) text(g, fit(ml, mainW - 20), mainX + 10, sTop + 98, tc());
+            text(g, fit("As letras vêm do LRCLIB (lrclib.net): só o nome da música é enviado.", mainW - 20), mainX + 10, sTop + 116, DIM);
+            text(g, fit("Quer uma letra sua? Ponha um .lrc com o mesmo nome na pasta musicas.", mainW - 20), mainX + 10, sTop + 128, DIM);
+            text(g, fit("Ideia do mod LyricsPlus (MIT).", mainW - 20), mainX + 10, sTop + 140, DIM);
         } else if (settingsTab == 3) {
             text(g, "Temporizador para dormir", mainX + 10, sTop, GRAY);
             int bw = (mainW - 20 - 3 * 4) / 4;

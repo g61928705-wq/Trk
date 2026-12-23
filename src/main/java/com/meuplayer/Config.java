@@ -50,6 +50,10 @@ public class Config {
     public float volume = 0.7f;
     public boolean shuffle = false;
     public boolean repeat = false;
+    public boolean lyrics = true;     // letra sincronizada na tela do jogo
+    public boolean lyricsMenu = true; // letra no menu
+    public int lyricsPos = 0;         // 0 embaixo, 1 em cima, 2 no meio
+    public int lyricsOffsetMs = 0;    // atraso da letra
     public int bg = 0; // -1 = fundo padrao desenhado; 0..12 = imagens
 
     /** Ordem: pausar, proxima, anterior, mix, loop, favoritar, aleatoria, vol+, vol-, pagina anterior, pagina seguinte. */
@@ -94,6 +98,10 @@ public class Config {
                     lastSong = c.lastSong == null ? "" : c.lastSong;
                     shuffle = c.shuffle;
                     repeat = c.repeat;
+                    lyrics = c.lyrics;
+                    lyricsMenu = c.lyricsMenu;
+                    lyricsPos = c.lyricsPos;
+                    lyricsOffsetMs = c.lyricsOffsetMs;
                 }
             } catch (Exception ignored) {
             }
@@ -103,6 +111,8 @@ public class Config {
         if (size < 0 || size > 2) size = 1;
         if (textColor < 0 || textColor >= TEXT_COLORS.length) textColor = 0;
         if (sort < 0 || sort > 2) sort = 0;
+        if (lyricsPos < 0 || lyricsPos > 2) lyricsPos = 0;
+        lyricsOffsetMs = Math.max(-10000, Math.min(10000, lyricsOffsetMs));
         if (!(volume >= 0f && volume <= 1f)) volume = 0.7f;
         MusicPlayer.INSTANCE.setVolume(volume);
         MusicPlayer.INSTANCE.setShuffle(shuffle);

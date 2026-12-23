@@ -41,6 +41,10 @@ public final class GlobalKeys {
     }
 
     public static void tick(Minecraft mc) {
+        try {
+            Lyrics.INSTANCE.tick(mc);
+        } catch (Throwable ignored) {
+        }
         if (mc.screen != null || mc.level == null) {
             java.util.Arrays.fill(held, false);
             return;
