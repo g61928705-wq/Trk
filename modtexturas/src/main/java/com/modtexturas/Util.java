@@ -10,7 +10,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.ParticleStatus;
+import net.minecraft.client.OptionInstance;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.multiplayer.ServerData;
@@ -296,6 +296,24 @@ public final class Util {
         return n;
     }
 
+    /** Poe as particulas no minimo sem citar o tipo (ele mudou de pacote entre versoes). */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void particlesMin(Minecraft mc) {
+        try {
+            var opt = mc.options.particles();
+            Object cur = opt.get();
+            if (cur instanceof Enum<?> e && !e.name().equals("MINIMAL")) {
+                for (Object c : e.getDeclaringClass().getEnumConstants()) {
+                    if (((Enum<?>) c).name().equals("MINIMAL")) {
+                        ((OptionInstance) opt).set(c);
+                        break;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     // ---------------------------------------------------------------- tick
 
     public void tick(Minecraft mc) {
@@ -424,7 +442,7 @@ public final class Util {
             mc.options.fov().set(fov);
         }
         if (is("semBobbing") && mc.options.bobView().get()) mc.options.bobView().set(false);
-        if (is("particulas") && mc.options.particles().get() != ParticleStatus.MINIMAL) mc.options.particles().set(ParticleStatus.MINIMAL);
+        if (is("particulas")) particlesMin(mc);
         if (is("fpsLivre") && mc.options.framerateLimit().get() != 260) mc.options.framerateLimit().set(260);
         if (is("vsync") && mc.options.enableVsync().get()) mc.options.enableVsync().set(false);
         if (is("pulo") && !mc.options.autoJump().get()) mc.options.autoJump().set(true);
