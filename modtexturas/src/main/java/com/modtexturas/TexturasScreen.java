@@ -518,6 +518,7 @@ public class TexturasScreen extends Screen {
                 rebuild();
             });
         }
+        ghost(mainX + 76, y0 + 8, 92, 14, () -> net.minecraft.client.Minecraft.getInstance().setScreen(new HudEditorScreen(this)));
         ghost(x0 + pw - 94, y0 + 8, 84, 14, () -> {
             U.allOff();
             rebuild();
@@ -562,6 +563,7 @@ public class TexturasScreen extends Screen {
 
     private void drawUtil(GuiGraphics g, int mx, int my) {
         g.drawString(font, Component.literal("Utilidades").withStyle(ChatFormatting.BOLD), mainX + 10, y0 + 10, WHITE);
+        button(g, mainX + 76, y0 + 8, 92, 14, "Editor de HUD", inside(mx, my, mainX + 76, y0 + 8, 92, 14), true, true, true);
         boolean ho = inside(mx, my, x0 + pw - 94, y0 + 8, 84, 14);
         button(g, x0 + pw - 94, y0 + 8, 84, 14, "Desligar tudo", ho, false, U.count() > 0, false);
         if (mainW >= 280) {

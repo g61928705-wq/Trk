@@ -246,6 +246,17 @@ public final class Util {
             if (o.has("box")) {
                 for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("box").entrySet()) box.put(e.getKey(), e.getValue().getAsInt());
             }
+            if (o.has("hud")) {
+                for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("hud").entrySet()) {
+                    JsonObject one = e.getValue().getAsJsonObject();
+                    Hel h = new Hel();
+                    h.x = one.get("x").getAsFloat();
+                    h.y = one.get("y").getAsFloat();
+                    h.s = one.get("s").getAsFloat();
+                    h.col = one.get("c").getAsInt();
+                    hel.put(e.getKey(), h);
+                }
+            }
             if (o.has("fov")) fov = Mth.clamp(o.get("fov").getAsInt(), 30, 110);
             if (o.has("zoomFov")) zoomFov = Mth.clamp(o.get("zoomFov").getAsInt(), 30, 70);
             if (o.has("pausaMin")) pausaMin = Mth.clamp(o.get("pausaMin").getAsInt(), 5, 180);
@@ -274,6 +285,16 @@ public final class Util {
             JsonObject bo = new JsonObject();
             for (Map.Entry<String, Integer> e : box.entrySet()) bo.addProperty(e.getKey(), e.getValue());
             o.add("box", bo);
+            JsonObject ho = new JsonObject();
+            for (Map.Entry<String, Hel> e : hel.entrySet()) {
+                JsonObject one = new JsonObject();
+                one.addProperty("x", e.getValue().x);
+                one.addProperty("y", e.getValue().y);
+                one.addProperty("s", e.getValue().s);
+                one.addProperty("c", e.getValue().col);
+                ho.add(e.getKey(), one);
+            }
+            o.add("hud", ho);
             o.addProperty("fov", fov);
             o.addProperty("zoomFov", zoomFov);
             o.addProperty("pausaMin", pausaMin);
@@ -678,13 +699,10 @@ public final class Util {
         }
     }
 
-    private void invHud(GuiGraphics g, Minecraft mc, LocalPlayer p, int w, int h) {
+    private void invHud(GuiGraphics g, Minecraft mc, LocalPlayer p, int x, int y) {
         boolean hot = bo("invHot");
         int cell = 18, pad = 4;
         int pw = 9 * cell + pad * 2, ph = (hot ? 4 : 3) * cell + pad * 2 + (hot ? 3 : 0);
-        int pos = b("invPos");
-        int x = pos == 1 ? w - pw - 4 : 4;
-        int y = pos == 2 ? h - ph - 28 : h / 2 - ph / 2;
         g.fill(x, y, x + pw, y + ph, 0x90101010);
         int accent = Variantes.ACCENTS[Variantes.I.accent];
         g.fill(x, y, x + pw, y + 1, 0xFF000000 | accent);
@@ -773,21 +791,22 @@ public final class Util {
 
         List<String> lines = new ArrayList<>();
         List<Integer> cols = new ArrayList<>();
-        if (is("fps")) add(lines, cols, "FPS " + fps, fps >= 60 ? 0xFF55FF55 : fps >= 30 ? 0xFFFFD34D : 0xFFFF5555);
-        if (is("coords")) add(lines, cols, "XYZ " + (int) Math.floor(p.getX()) + " " + (int) Math.floor(p.getY()) + " " + (int) Math.floor(p.getZ()), 0xFFFFFFFF);
+        List<String> ids = new ArrayList<>();
+        if (is("fps")) add(lines, cols, ids, "fps", "FPS " + fps, fps >= 60 ? 0xFF55FF55 : fps >= 30 ? 0xFFFFD34D : 0xFFFF5555);
+        if (is("coords")) add(lines, cols, ids, "coords", "XYZ " + (int) Math.floor(p.getX()) + " " + (int) Math.floor(p.getY()) + " " + (int) Math.floor(p.getZ()), 0xFFFFFFFF);
         if (is("dir")) {
             float yaw = Mth.wrapDegrees(p.getYRot());
             String[] d = {"S", "SO", "O", "NO", "N", "NL", "L", "SL"};
             int idx = Math.floorMod(Math.round(yaw / 45f), 8);
-            add(lines, cols, "Dir " + d[idx] + " (" + (int) Mth.wrapDegrees(yaw + 180) + "°)", 0xFFFFFFFF);
+            add(lines, cols, ids, "dir", "Dir " + d[idx] + " (" + (int) Mth.wrapDegrees(yaw + 180) + "°)", 0xFFFFFFFF);
         }
         if (is("hora")) {
             long t = mc.level.getDayTime();
             int h = (int) (((t % 24000L) / 1000 + 6) % 24);
             int m = (int) ((t % 1000L) * 60 / 1000);
-            add(lines, cols, "Jogo " + two(h) + ":" + two(m), 0xFFFFE9A0);
+            add(lines, cols, ids, "hora", "Jogo " + two(h) + ":" + two(m), 0xFFFFE9A0);
         }
-        if (is("relogio")) add(lines, cols, "Hora " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")), 0xFFE2E2E2);
+        if (is("relogio")) add(lines, cols, ids, "relogio", "Hora " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")), 0xFFE2E2E2);
         if (is("ping")) {
             int lat = -1;
             try {
@@ -798,39 +817,39 @@ public final class Util {
                 }
             } catch (Throwable ignored) {
             }
-            add(lines, cols, lat < 0 ? "Ping --" : "Ping " + lat + " ms", lat < 0 ? 0xFFA8A8A8 : lat < 80 ? 0xFF55FF55 : lat < 200 ? 0xFFFFD34D : 0xFFFF5555);
+            add(lines, cols, ids, "ping", lat < 0 ? "Ping --" : "Ping " + lat + " ms", lat < 0 ? 0xFFA8A8A8 : lat < 80 ? 0xFF55FF55 : lat < 200 ? 0xFFFFD34D : 0xFFFF5555);
         }
-        if (is("cps")) add(lines, cols, "CPS " + clickL.size() + " | " + clickR.size(), 0xFFFFFFFF);
-        if (is("vel")) add(lines, cols, String.format("Vel %.1f b/s", speed), 0xFFFFFFFF);
+        if (is("cps")) add(lines, cols, ids, "cps", "CPS " + clickL.size() + " | " + clickR.size(), 0xFFFFFFFF);
+        if (is("vel")) add(lines, cols, ids, "vel", String.format("Vel %.1f b/s", speed), 0xFFFFFFFF);
         if (is("vidafome")) {
-            add(lines, cols, "Vida " + (int) Math.ceil(p.getHealth()) + (p.getAbsorptionAmount() > 0 ? " +" + (int) Math.ceil(p.getAbsorptionAmount()) : "")
+            add(lines, cols, ids, "vidafome", "Vida " + (int) Math.ceil(p.getHealth()) + (p.getAbsorptionAmount() > 0 ? " +" + (int) Math.ceil(p.getAbsorptionAmount()) : "")
                     + " | Fome " + p.getFoodData().getFoodLevel(), 0xFFFF8080);
         }
-        if (is("xp")) add(lines, cols, "XP nível " + p.experienceLevel, 0xFF80FF20);
+        if (is("xp")) add(lines, cols, ids, "xp", "XP nível " + p.experienceLevel, 0xFF80FF20);
         if (is("mem")) {
             Runtime rt = Runtime.getRuntime();
             long used = (rt.totalMemory() - rt.freeMemory()) / 1048576L;
-            add(lines, cols, "RAM " + used + "/" + (rt.maxMemory() / 1048576L) + " MB", 0xFFE2E2E2);
+            add(lines, cols, ids, "mem", "RAM " + used + "/" + (rt.maxMemory() / 1048576L) + " MB", 0xFFE2E2E2);
         }
         if (is("servidor")) {
             ServerData sd = mc.getCurrentServer();
-            add(lines, cols, sd == null ? "Um jogador" : String.valueOf(sd.ip), 0xFFE2E2E2);
+            add(lines, cols, ids, "servidor", sd == null ? "Um jogador" : String.valueOf(sd.ip), 0xFFE2E2E2);
         }
-        if (is("sessao")) add(lines, cols, "Jogando há " + ((now - sessionStart) / 60000L) + " min", 0xFFE2E2E2);
-        if (is("dia")) add(lines, cols, "Dia " + (mc.level.getDayTime() / 24000L + 1), 0xFFFFE9A0);
+        if (is("sessao")) add(lines, cols, ids, "sessao", "Jogando há " + ((now - sessionStart) / 60000L) + " min", 0xFFE2E2E2);
+        if (is("dia")) add(lines, cols, ids, "dia", "Dia " + (mc.level.getDayTime() / 24000L + 1), 0xFFFFE9A0);
         if (is("luz")) {
             int luz = mc.level.getMaxLocalRawBrightness(p.blockPosition());
-            add(lines, cols, "Luz " + luz + (luz <= 7 ? " (monstros)" : ""), luz <= 7 ? 0xFFFF8080 : 0xFFFFFFFF);
+            add(lines, cols, ids, "luz", "Luz " + luz + (luz <= 7 ? " (monstros)" : ""), luz <= 7 ? 0xFFFF8080 : 0xFFFFFFFF);
         }
         if (is("recarga")) {
             int pc = Math.round(p.getAttackStrengthScale(0f) * 100f);
-            add(lines, cols, "Ataque " + pc + "%", pc >= 100 ? 0xFF55FF55 : 0xFFFFD34D);
+            add(lines, cols, ids, "recarga", "Ataque " + pc + "%", pc >= 100 ? 0xFF55FF55 : 0xFFFFD34D);
         }
         if (is("mirabloco") && mc.hitResult instanceof BlockHitResult bh && bh.getType() == HitResult.Type.BLOCK) {
-            add(lines, cols, "Bloco: " + mc.level.getBlockState(bh.getBlockPos()).getBlock().getName().getString(), 0xFFFFFFFF);
+            add(lines, cols, ids, "mirabloco", "Bloco: " + mc.level.getBlockState(bh.getBlockPos()).getBlock().getName().getString(), 0xFFFFFFFF);
         }
         if (is("miramob") && mc.crosshairPickEntity instanceof LivingEntity le) {
-            add(lines, cols, le.getName().getString() + " " + (int) Math.ceil(le.getHealth()) + "/" + (int) Math.ceil(le.getMaxHealth()), 0xFFFF8080);
+            add(lines, cols, ids, "miramob", le.getName().getString() + " " + (int) Math.ceil(le.getHealth()) + "/" + (int) Math.ceil(le.getMaxHealth()), 0xFFFF8080);
         }
         if (is("marcas") && !marks.isEmpty()) {
             String dim = dimTag(mc);
@@ -850,10 +869,10 @@ public final class Util {
                 float tyaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
                 float rel = Mth.wrapDegrees(tyaw - p.getYRot());
                 String[] ar = {"↑", "↗", "→", "↘", "↓", "↙", "←", "↖"};
-                add(lines, cols, best.nome + " " + ar[Math.floorMod(Math.round(rel / 45f), 8)] + " " + (int) Math.sqrt(bd) + "m", 0xFF7FFFD4);
+                add(lines, cols, ids, "marcas", best.nome + " " + ar[Math.floorMod(Math.round(rel / 45f), 8)] + " " + (int) Math.sqrt(bd) + "m", 0xFF7FFFD4);
             }
         }
-        if (is("morte") && deathText != null) add(lines, cols, "Morte: " + deathText, 0xFFFF8080);
+        if (is("morte") && deathText != null) add(lines, cols, ids, "morte", "Morte: " + deathText, 0xFFFF8080);
         if (is("efeitos")) {
             for (MobEffectInstance e : p.getActiveEffects()) {
                 String nome;
@@ -864,72 +883,325 @@ public final class Util {
                 }
                 int amp = e.getAmplifier() + 1;
                 String tempo = e.getDuration() > 100000 ? "∞" : mmss(e.getDuration());
-                add(lines, cols, nome + (amp > 1 ? " " + amp : "") + " " + tempo, 0xFFB0E0FF);
+                add(lines, cols, ids, "efeitos", nome + (amp > 1 ? " " + amp : "") + " " + tempo, 0xFFB0E0FF);
             }
         }
-        int y = 4;
-        for (int i = 0; i < lines.size(); i++) {
-            line(g, mc, lines.get(i), 4, y, cols.get(i));
-            y += 10;
+        List<El> els = buildEls(mc, p, lines, cols, ids, false);
+        placeAll(els, g.guiWidth(), g.guiHeight());
+        for (El e : els) drawEl(g, mc, p, e);
+    }
+
+    // ---------------------------------------------------------------- editor de HUD
+
+    /** Ajustes de um item do HUD: posicao (fracao da tela, -1 = automatica), tamanho e cor (0 = automatica). */
+    public static final class Hel {
+        public float x = -1f, y = -1f, s = 1f;
+        public int col = 0;
+    }
+
+    public final Map<String, Hel> hel = new LinkedHashMap<>();
+
+    public Hel helOf(String id) {
+        return hel.computeIfAbsent(id, k -> new Hel());
+    }
+
+    public static final int[] HCORES = {0xFFFFFFFF, 0xFFFF5555, 0xFFFFAA33, 0xFFFFE066, 0xFF55FF55, 0xFF4DE0C8,
+            0xFF55C8FF, 0xFF6C7BFF, 0xFFB57AFF, 0xFFFF7AD6, 0xFFE2E2E2, 0xFF222222};
+
+    /** Itens que o editor mexe, na ordem. */
+    public static final String[][] HEL = {
+            {"fps", "FPS"}, {"coords", "Coordenadas"}, {"dir", "Direção"}, {"hora", "Hora do jogo"}, {"relogio", "Hora real"},
+            {"ping", "Ping"}, {"cps", "CPS"}, {"vel", "Velocidade"}, {"vidafome", "Vida e fome"}, {"xp", "XP"},
+            {"mem", "Memória"}, {"servidor", "Servidor"}, {"sessao", "Tempo de jogo"}, {"dia", "Dia"}, {"luz", "Luz"},
+            {"recarga", "Recarga"}, {"mirabloco", "Bloco mirado"}, {"miramob", "Mob mirado"}, {"marcas", "Locais"},
+            {"morte", "Local da morte"}, {"efeitos", "Efeitos"}, {"armadura", "Armadura"}, {"mao", "Item na mão"},
+            {"contadores", "Contadores"}, {"alvo", "HUD do alvo"}, {"inv", "Inventário"}};
+
+    public static String helName(String id) {
+        for (String[] h : HEL) if (h[0].equals(id)) return h[1];
+        return id;
+    }
+
+    /** Liga/desliga o item (os contadores ligam os quatro juntos). */
+    public boolean helOn(String id) {
+        if (id.equals("alvo") || id.equals("inv")) return bo(id);
+        if (id.equals("contadores")) return is("totens") || is("perolas") || is("macas") || is("flechas");
+        return is(id);
+    }
+
+    public void helToggle(String id) {
+        if (id.equals("alvo") || id.equals("inv")) {
+            box.put(id, bo(id) ? 0 : 1);
+            save();
+        } else if (id.equals("contadores")) {
+            boolean v = !helOn(id);
+            for (String c : new String[]{"totens", "perolas", "macas", "flechas"}) on.put(c, v);
+            save();
+        } else {
+            toggle(id);
         }
+    }
 
-        int w = g.guiWidth(), h = g.guiHeight();
+    public void helReset(String id) {
+        hel.remove(id);
+        save();
+    }
 
-        // armadura e mao (lado direito)
-        int ry = 62;
-        if (is("armadura")) {
+    public void helResetAll() {
+        hel.clear();
+        save();
+    }
+
+    /** Um item do HUD pronto pra desenhar. */
+    public static final class El {
+        String id;
+        final List<String> t = new ArrayList<>();
+        final List<Integer> c = new ArrayList<>();
+        final List<ItemStack> st = new ArrayList<>();
+        LivingEntity tg;
+        boolean horiz;
+        int w, h;          // tamanho sem escala
+        public float s = 1f;
+        public int x, y;   // posicao na tela
+        public boolean off; // so no editor: item desligado
+        public int sw() { return Math.max(1, Math.round(w * s)); }
+        public int sh() { return Math.max(1, Math.round(h * s)); }
+        public String id() { return id; }
+    }
+
+    private static final Object[][] SAMPLE = {
+            {"fps", "FPS 144", 0xFF55FF55}, {"coords", "XYZ 120 64 -310", 0xFFFFFFFF}, {"dir", "Dir N (180°)", 0xFFFFFFFF},
+            {"hora", "Jogo 12:30", 0xFFFFE9A0}, {"relogio", "Hora 14:05", 0xFFE2E2E2}, {"ping", "Ping 32 ms", 0xFF55FF55},
+            {"cps", "CPS 8 | 5", 0xFFFFFFFF}, {"vel", "Vel 4.3 b/s", 0xFFFFFFFF}, {"vidafome", "Vida 20 | Fome 20", 0xFFFF8080},
+            {"xp", "XP nível 12", 0xFF80FF20}, {"mem", "RAM 812/4096 MB", 0xFFE2E2E2}, {"servidor", "play.servidor.com", 0xFFE2E2E2},
+            {"sessao", "Jogando há 42 min", 0xFFE2E2E2}, {"dia", "Dia 7", 0xFFFFE9A0}, {"luz", "Luz 12", 0xFFFFFFFF},
+            {"recarga", "Ataque 100%", 0xFF55FF55}, {"mirabloco", "Bloco: Pedra", 0xFFFFFFFF}, {"miramob", "Zumbi 20/20", 0xFFFF8080},
+            {"marcas", "Casa ↑ 120m", 0xFF7FFFD4}, {"morte", "Morte: 10 64 -20", 0xFFFF8080}};
+
+    private void textEl(List<El> out, Minecraft mc, String id, List<String> ls, List<Integer> cs) {
+        if (ls.isEmpty()) return;
+        El e = new El();
+        e.id = id;
+        int mw = 0;
+        for (int i = 0; i < ls.size(); i++) {
+            e.t.add(ls.get(i));
+            e.c.add(cs.get(i));
+            mw = Math.max(mw, mc.font.width(ls.get(i)));
+        }
+        e.w = mw + 4;
+        e.h = ls.size() * 10;
+        out.add(e);
+    }
+
+    private El rowsEl(Minecraft mc, String id, List<ItemStack> sts, List<String> ts, List<Integer> cs) {
+        if (sts.isEmpty()) return null;
+        El e = new El();
+        e.id = id;
+        int mw = 0;
+        for (int i = 0; i < sts.size(); i++) {
+            e.st.add(sts.get(i));
+            e.t.add(ts.get(i));
+            e.c.add(cs.get(i));
+            mw = Math.max(mw, 17 + mc.font.width(ts.get(i)) + 4);
+        }
+        e.w = mw;
+        e.h = sts.size() * 18;
+        return e;
+    }
+
+    /** Monta os itens do HUD. preview = true: mostra tudo com exemplos (editor), mesmo desligado. */
+    public List<El> buildEls(Minecraft mc, LocalPlayer p, List<String> lines, List<Integer> cols, List<String> ids, boolean preview) {
+        List<El> out = new ArrayList<>();
+        if (preview) {
+            for (Object[] sm : SAMPLE) {
+                El e = new El();
+                e.id = (String) sm[0];
+                e.t.add((String) sm[1]);
+                e.c.add((Integer) sm[2]);
+                e.w = mc.font.width((String) sm[1]) + 4;
+                e.h = 10;
+                out.add(e);
+            }
+            List<String> l2 = new ArrayList<>(List.of("Velocidade 2 3:00", "Força 1:20"));
+            textEl(out, mc, "efeitos", l2, new ArrayList<>(List.of(0xFFB0E0FF, 0xFFB0E0FF)));
+        } else {
+            List<String> order = new ArrayList<>();
+            for (String id : ids) if (!order.contains(id)) order.add(id);
+            for (String id : order) {
+                List<String> ls = new ArrayList<>();
+                List<Integer> cs = new ArrayList<>();
+                for (int i = 0; i < ids.size(); i++) {
+                    if (ids.get(i).equals(id)) {
+                        ls.add(lines.get(i));
+                        cs.add(cols.get(i));
+                    }
+                }
+                textEl(out, mc, id, ls, cs);
+            }
+        }
+        // armadura
+        List<ItemStack> as = new ArrayList<>();
+        List<String> at = new ArrayList<>();
+        List<Integer> ac = new ArrayList<>();
+        if (preview) {
+            as.add(new ItemStack(Items.DIAMOND_HELMET));
+            at.add("363/363");
+            ac.add(0xFF55FF55);
+            as.add(new ItemStack(Items.DIAMOND_CHESTPLATE));
+            at.add("500/528");
+            ac.add(0xFF55FF55);
+        } else if (is("armadura")) {
             EquipmentSlot[] sl = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
             for (EquipmentSlot s : sl) {
                 ItemStack st = p.getItemBySlot(s);
                 if (st.isEmpty()) continue;
-                String t = st.isDamageableItem() ? (st.getMaxDamage() - st.getDamageValue()) + "/" + st.getMaxDamage() : "";
-                int c = st.isDamageableItem() ? durColor(st.getMaxDamage() - st.getDamageValue(), st.getMaxDamage()) : 0xFFFFFFFF;
-                int tw = mc.font.width(t) + 21;
-                iconRow(g, mc, st, t, w - tw - 4, ry, c);
-                ry += 18;
+                as.add(st);
+                at.add(st.isDamageableItem() ? (st.getMaxDamage() - st.getDamageValue()) + "/" + st.getMaxDamage() : "");
+                ac.add(st.isDamageableItem() ? durColor(st.getMaxDamage() - st.getDamageValue(), st.getMaxDamage()) : 0xFFFFFFFF);
             }
         }
-        if (is("mao")) {
+        El ae = rowsEl(mc, "armadura", as, at, ac);
+        if (ae != null) out.add(ae);
+        // mao
+        List<ItemStack> ms = new ArrayList<>();
+        List<String> mt = new ArrayList<>();
+        List<Integer> mcl = new ArrayList<>();
+        if (preview) {
+            ms.add(new ItemStack(Items.DIAMOND_SWORD));
+            mt.add("1500/1561");
+            mcl.add(0xFF55FF55);
+        } else if (is("mao")) {
             ItemStack st = p.getMainHandItem();
             if (!st.isEmpty()) {
-                String t = st.isDamageableItem() ? (st.getMaxDamage() - st.getDamageValue()) + "/" + st.getMaxDamage() : "x" + countOf(p, st.getItem());
-                int c = st.isDamageableItem() ? durColor(st.getMaxDamage() - st.getDamageValue(), st.getMaxDamage()) : 0xFFFFFFFF;
-                int tw = mc.font.width(t) + 21;
-                iconRow(g, mc, st, t, w - tw - 4, ry, c);
+                ms.add(st);
+                mt.add(st.isDamageableItem() ? (st.getMaxDamage() - st.getDamageValue()) + "/" + st.getMaxDamage() : "x" + countOf(p, st.getItem()));
+                mcl.add(st.isDamageableItem() ? durColor(st.getMaxDamage() - st.getDamageValue(), st.getMaxDamage()) : 0xFFFFFFFF);
             }
         }
-
-        // HUD do alvo
-        if (bo("alvo")) {
-            LivingEntity tg = currentTarget(mc);
+        El me = rowsEl(mc, "mao", ms, mt, mcl);
+        if (me != null) out.add(me);
+        // contadores (lado a lado)
+        String[] cid = {"totens", "perolas", "macas", "flechas"};
+        net.minecraft.world.item.Item[] cit = {Items.TOTEM_OF_UNDYING, Items.ENDER_PEARL, Items.GOLDEN_APPLE, Items.ARROW};
+        El ce = new El();
+        ce.id = "contadores";
+        ce.horiz = true;
+        int cw = 0;
+        for (int i = 0; i < 4; i++) {
+            if (!preview && !is(cid[i])) continue;
+            int n = preview ? new int[]{2, 16, 5, 64}[i] : countOf(p, cit[i]);
+            ce.st.add(new ItemStack(cit[i]));
+            ce.t.add(String.valueOf(n));
+            ce.c.add(n == 0 ? 0xFFFF5555 : 0xFFFFFFFF);
+            cw += 17 + mc.font.width(String.valueOf(n)) + 12;
+        }
+        if (!ce.st.isEmpty()) {
+            ce.w = cw - 8;
+            ce.h = 18;
+            out.add(ce);
+        }
+        // alvo
+        if (preview || bo("alvo")) {
+            LivingEntity tg = preview ? p : currentTarget(mc);
             if (tg != null) {
-                int pos = b("alvoPos");
-                int tw = 158 + (bo("alvoArm") ? 70 : 0);
-                int tx = w / 2 - Math.min(tw, 228) / 2;
-                int ty = pos == 0 ? h / 2 - 70 : pos == 1 ? h / 2 + 30 : 10;
-                drawTarget(g, mc, tg, tx, ty);
+                El e = new El();
+                e.id = "alvo";
+                e.tg = tg;
+                boolean any = false;
+                for (EquipmentSlot s : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+                    if (!tg.getItemBySlot(s).isEmpty()) any = true;
+                }
+                e.w = 158 + (bo("alvoArm") && any ? 70 : 0);
+                e.h = 38;
+                out.add(e);
             }
         }
-        if (bo("inv")) invHud(g, mc, p, w, h);
-
-        // contadores (canto de baixo, a esquerda)
-        int cx = 4;
-        cx = counter(g, mc, p, "totens", Items.TOTEM_OF_UNDYING, cx, h - 22);
-        cx = counter(g, mc, p, "perolas", Items.ENDER_PEARL, cx, h - 22);
-        cx = counter(g, mc, p, "macas", Items.GOLDEN_APPLE, cx, h - 22);
-        counter(g, mc, p, "flechas", Items.ARROW, cx, h - 22);
+        // inventario
+        if (preview || bo("inv")) {
+            El e = new El();
+            e.id = "inv";
+            boolean hot = bo("invHot");
+            e.w = 9 * 18 + 8;
+            e.h = (hot ? 4 : 3) * 18 + 8 + (hot ? 3 : 0);
+            out.add(e);
+        }
+        for (El e : out) {
+            Hel h = hel.get(e.id);
+            e.s = h == null ? 1f : Mth.clamp(h.s, 0.5f, 2.5f);
+            e.off = preview && !helOn(e.id);
+        }
+        return out;
     }
 
-    private int counter(GuiGraphics g, Minecraft mc, LocalPlayer p, String id, net.minecraft.world.item.Item item, int x, int y) {
-        if (!is(id)) return x;
-        int n = countOf(p, item);
-        String t = String.valueOf(n);
-        iconRow(g, mc, new ItemStack(item), t, x, y, n == 0 ? 0xFFFF5555 : 0xFFFFFFFF);
-        return x + 17 + mc.font.width(t) + 12;
+    /** Poe cada item no lugar: o que o jogador moveu fica onde ele pôs; o resto empilha sozinho. */
+    public void placeAll(List<El> els, int w, int h) {
+        int ty = 4, ry = 62;
+        for (El e : els) {
+            Hel hh = hel.get(e.id);
+            if (hh != null && hh.x >= 0f && hh.y >= 0f) {
+                e.x = Mth.clamp(Math.round(hh.x * w), 0, Math.max(0, w - e.sw()));
+                e.y = Mth.clamp(Math.round(hh.y * h), 0, Math.max(0, h - e.sh()));
+                continue;
+            }
+            switch (e.id) {
+                case "armadura", "mao" -> {
+                    e.x = w - e.sw() - 4;
+                    e.y = ry;
+                    ry += e.sh();
+                }
+                case "contadores" -> {
+                    e.x = 4;
+                    e.y = h - 22;
+                }
+                case "alvo" -> {
+                    int pos = b("alvoPos");
+                    e.x = w / 2 - Math.min(e.sw(), 228) / 2;
+                    e.y = pos == 0 ? h / 2 - 70 : pos == 1 ? h / 2 + 30 : 10;
+                }
+                case "inv" -> {
+                    int pos = b("invPos");
+                    e.x = pos == 1 ? w - e.sw() - 4 : 4;
+                    e.y = pos == 2 ? h - e.sh() - 28 : h / 2 - e.sh() / 2;
+                }
+                default -> {
+                    e.x = 2;
+                    e.y = ty;
+                    ty += e.sh();
+                }
+            }
+        }
     }
 
-    private static void add(List<String> lines, List<Integer> cols, String s, int c) {
+    public void drawEl(GuiGraphics g, Minecraft mc, LocalPlayer p, El e) {
+        Hel hh = hel.get(e.id);
+        int over = hh == null ? 0 : hh.col;
+        Compat.pushScale(g, e.x, e.y, e.s);
+        switch (e.id) {
+            case "alvo" -> drawTarget(g, mc, e.tg, 0, 0);
+            case "inv" -> invHud(g, mc, p, 0, 0);
+            default -> {
+                if (e.st.isEmpty()) {
+                    for (int i = 0; i < e.t.size(); i++) line(g, mc, e.t.get(i), 2, i * 10 + 1, over != 0 ? over : e.c.get(i));
+                } else if (e.horiz) {
+                    int cx = 0;
+                    for (int i = 0; i < e.st.size(); i++) {
+                        iconRow(g, mc, e.st.get(i), e.t.get(i), cx, 0, over != 0 ? over : e.c.get(i));
+                        cx += 17 + mc.font.width(e.t.get(i)) + 12;
+                    }
+                } else {
+                    for (int i = 0; i < e.st.size(); i++) {
+                        int rw = 17 + mc.font.width(e.t.get(i)) + 4;
+                        iconRow(g, mc, e.st.get(i), e.t.get(i), e.w - rw, i * 18, over != 0 ? over : e.c.get(i));
+                    }
+                }
+            }
+        }
+        Compat.popScale(g);
+    }
+
+    private static void add(List<String> lines, List<Integer> cols, List<String> ids, String id, String s, int c) {
         lines.add(s);
         cols.add(c);
+        ids.add(id);
     }
 }

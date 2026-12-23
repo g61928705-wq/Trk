@@ -42,4 +42,15 @@ public final class Compat {
     public static void setTime(net.minecraft.client.multiplayer.ClientLevel l, long t) {
         l.setTimeFromServer(l.getGameTime(), t, false);
     }
+
+    /** Desenha dali pra frente com tamanho (s) a partir do ponto (x, y). */
+    public static void pushScale(GuiGraphics g, float x, float y, float s) {
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.pose().scale(s, s);
+    }
+
+    public static void popScale(GuiGraphics g) {
+        g.pose().popMatrix();
+    }
 }
