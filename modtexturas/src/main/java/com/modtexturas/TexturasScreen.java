@@ -643,76 +643,171 @@ public class TexturasScreen extends Screen {
         drawPager(g, mx, my, pages, utilPage);
     }
 
+    // ---- Mao (view model): lista de opcoes com caixas de digitar e botao "Repor"
+
+    private static final int HROW = 18;
+    private String handSearch = "";
+    private net.minecraft.client.gui.components.EditBox searchBox;
+    private boolean searchFocus = false;
+    private final List<net.minecraft.client.gui.components.EditBox> handBoxes = new ArrayList<>();
+
+    /** Uma linha da lista: tipo 0 = titulo de secao, 1 = estilo, 2 = valor numerico. */
+    private static final class HRow {
+        final int type, idx;
+        final String label;
+
+        HRow(int type, int idx, String label) {
+            this.type = type;
+            this.idx = idx;
+            this.label = label;
+        }
+    }
+
+    private List<HRow> handRows() {
+        List<HRow> all = new ArrayList<>();
+        all.add(new HRow(0, -1, "Configuração básica"));
+        all.add(new HRow(1, -1, "Estilo do golpe"));
+        all.add(new HRow(2, 12, "Velocidade do golpe (%)"));
+        String[] sec = {"Posição", "Tamanho", "Rotação", "Giro do golpe"};
+        for (int s = 0; s < 4; s++) {
+            all.add(new HRow(0, -1, sec[s]));
+            for (int k = 0; k < 3; k++) all.add(new HRow(2, s * 3 + k, ViewModel.LABELS[s * 3 + k]));
+        }
+        String q = handSearch.trim().toLowerCase(java.util.Locale.ROOT);
+        if (q.isEmpty()) return all;
+        List<HRow> out = new ArrayList<>();
+        for (HRow r : all) if (r.type != 0 && r.label.toLowerCase(java.util.Locale.ROOT).contains(q)) out.add(r);
+        return out;
+    }
+
     private int handRowsVisible() {
-        return Math.max(1, (by - 22 - (y0 + 68)) / 16);
+        return Math.max(1, (by - 22 - (y0 + 48)) / HROW);
+    }
+
+    private int handBoxW() {
+        return Math.min(78, Math.max(48, mainW / 4));
+    }
+
+    private int handReporW() {
+        return 44;
+    }
+
+    private int handBoxX() {
+        return x0 + pw - 10 - handReporW() - 4 - handBoxW();
     }
 
     private void initHand() {
         ViewModel vm = ViewModel.I;
-        ghost(mainX + 10, y0 + 28, 84, 14, () -> {
+        handBoxes.clear();
+        ghost(mainX + 10, y0 + 26, 70, 14, () -> {
             vm.on = !vm.on;
             vm.save();
         });
-        ghost(x0 + pw - 94, y0 + 28, 84, 14, () -> {
-            vm.reset();
+        // busca
+        String old = searchBox == null ? handSearch : searchBox.getValue();
+        int sx = mainX + 86, sw = x0 + pw - 10 - sx;
+        searchBox = new net.minecraft.client.gui.components.EditBox(font, sx, y0 + 26, sw, 14, Component.literal("Buscar"));
+        searchBox.setMaxLength(24);
+        searchBox.setHint(Component.literal("Buscar..."));
+        searchBox.setValue(old);
+        searchBox.setResponder(t -> {
+            if (!t.equals(handSearch)) {
+                handSearch = t;
+                varPage = 0;
+                searchFocus = true;
+                rebuild();
+            }
         });
-        int cx = mainX + 10;
-        for (int i = 0; i < 5; i++) {
-            final int si = i;
-            hsW[i] = font.width(HAND_STYLES[i]) + 14;
-            hsX[i] = cx;
-            ghost(cx, y0 + 46, hsW[i], 14, () -> {
-                vm.style = si;
-                vm.save();
-            });
-            cx += hsW[i] + 4;
+        addWidget(searchBox);
+        if (searchFocus) {
+            searchBox.setFocused(true);
+            setFocused(searchBox);
         }
-        int rows = handRowsVisible();
-        int n = ViewModel.LABELS.length;
-        int pages = Math.max(1, (n + rows - 1) / rows);
+        searchFocus = false;
+        List<HRow> rows = handRows();
+        int vis = handRowsVisible();
+        int pages = Math.max(1, (rows.size() + vis - 1) / vis);
         if (varPage >= pages) varPage = pages - 1;
-        int plusX = x0 + pw - 24;
-        for (int r = 0; r < rows; r++) {
-            int idx = varPage * rows + r;
-            if (idx >= n) break;
-            int ry = y0 + 68 + r * 16;
-            ghost(plusX - 66, ry, 14, 14, () -> vm.step(idx, -1));
-            ghost(plusX, ry, 14, 14, () -> vm.step(idx, 1));
+        for (int r = 0; r < vis; r++) {
+            int ri = varPage * vis + r;
+            if (ri >= rows.size()) break;
+            HRow row = rows.get(ri);
+            int ry = y0 + 48 + r * HROW;
+            if (row.type == 1) {
+                ghost(handBoxX(), ry, handBoxW() + 4 + handReporW(), 16, () -> {
+                    vm.style = (vm.style + 1) % 5;
+                    vm.save();
+                });
+            } else if (row.type == 2) {
+                final int idx = row.idx;
+                var eb = new net.minecraft.client.gui.components.EditBox(font, handBoxX(), ry, handBoxW(), 16, Component.literal(row.label));
+                eb.setMaxLength(8);
+                eb.setValue(vm.edit(idx));
+                eb.setResponder(t -> {
+                    try {
+                        String c = t.trim().replace(',', '.');
+                        if (c.isEmpty() || c.equals("-") || c.equals(".")) return;
+                        vm.set(idx, Float.parseFloat(c));
+                    } catch (NumberFormatException ignored) {
+                    }
+                });
+                addWidget(eb);
+                handBoxes.add(eb);
+                ghost(handBoxX() + handBoxW() + 4, ry, handReporW(), 16, () -> {
+                    vm.resetOne(idx);
+                    eb.setValue(vm.edit(idx));
+                });
+            }
         }
+        ghost(x0 + pw - 10 - 70, y0 + 8, 70, 14, () -> {
+            vm.reset();
+            rebuild();
+        });
         initPager(pages, false);
     }
 
     private void drawHand(GuiGraphics g, int mx, int my) {
         ViewModel vm = ViewModel.I;
         g.drawString(font, Component.literal("Mão (view model)").withStyle(ChatFormatting.BOLD), mainX + 10, y0 + 10, WHITE);
-        boolean ht = inside(mx, my, mainX + 10, y0 + 28, 84, 14);
-        button(g, mainX + 10, y0 + 28, 84, 14, vm.on ? "Ligado" : "Desligado", ht, vm.on, true, false);
-        boolean hr = inside(mx, my, x0 + pw - 94, y0 + 28, 84, 14);
-        button(g, x0 + pw - 94, y0 + 28, 84, 14, "Restaurar", hr, false, true, false);
-        for (int i = 0; i < 5; i++) {
-            boolean on = vm.style == i;
-            boolean hv = inside(mx, my, hsX[i], y0 + 46, hsW[i], 14);
-            button(g, hsX[i], y0 + 46, hsW[i], 14, HAND_STYLES[i], hv, on, true, false);
-        }
-        int rows = handRowsVisible();
-        int n = ViewModel.LABELS.length;
-        int pages = Math.max(1, (n + rows - 1) / rows);
-        int plusX = x0 + pw - 24;
-        for (int r = 0; r < rows; r++) {
-            int idx = varPage * rows + r;
-            if (idx >= n) break;
-            int ry = y0 + 68 + r * 16;
-            boolean live = vm.style == 4 || idx == 12; // posicao/tamanho/rotacao so valem no estilo Livre
+        boolean hr = inside(mx, my, x0 + pw - 80, y0 + 8, 70, 14);
+        button(g, x0 + pw - 80, y0 + 8, 70, 14, "Restaurar", hr, false, true, false);
+        boolean ht = inside(mx, my, mainX + 10, y0 + 26, 70, 14);
+        button(g, mainX + 10, y0 + 26, 70, 14, vm.on ? "Ligado" : "Desligado", ht, vm.on, true, false);
+        if (searchBox != null) searchBox.render(g, mx, my, 0f);
+        List<HRow> rows = handRows();
+        int vis = handRowsVisible();
+        int pages = Math.max(1, (rows.size() + vis - 1) / vis);
+        int accent = Variantes.ACCENTS[V.accent] | 0xFF000000;
+        int bi = 0;
+        for (int r = 0; r < vis; r++) {
+            int ri = varPage * vis + r;
+            if (ri >= rows.size()) break;
+            HRow row = rows.get(ri);
+            int ry = y0 + 48 + r * HROW;
+            if (row.type == 0) {
+                g.drawString(font, row.label, mainX + 10, ry + 5, accent);
+                g.fill(mainX + 10, ry + 15, x0 + pw - 10, ry + 16, 0x30FFFFFF);
+                continue;
+            }
+            boolean live = vm.style == 4 || row.idx == 12;
             int tc = live ? GRAY : 0xFF707070;
-            g.drawString(font, fit(ViewModel.LABELS[idx], plusX - 70 - (mainX + 10)), mainX + 10, ry + 3, tc);
-            boolean hm = inside(mx, my, plusX - 66, ry, 14, 14);
-            boolean hp = inside(mx, my, plusX, ry, 14, 14);
-            button(g, plusX - 66, ry, 14, 14, "-", hm, false, true, false);
-            button(g, plusX, ry, 14, 14, "+", hp, false, true, false);
-            centered(g, vm.show(idx), plusX - 26, ry + 3, live ? WHITE : tc);
+            int labW = handBoxX() - (mainX + 10) - 6;
+            g.drawString(font, fit(row.label, labW), mainX + 10 + 6, ry + 4, tc);
+            if (row.type == 1) {
+                int w = handBoxW() + 4 + handReporW();
+                boolean hv = inside(mx, my, handBoxX(), ry, w, 16);
+                button(g, handBoxX(), ry, w, 16, fit(ViewModel.STYLES[vm.style], w - 8), hv, false, true, false);
+            } else {
+                var eb = handBoxes.get(bi++);
+                eb.render(g, mx, my, 0f);
+                boolean def = vm.isDef(row.idx);
+                int rx = handBoxX() + handBoxW() + 4;
+                boolean hv = inside(mx, my, rx, ry, handReporW(), 16);
+                button(g, rx, ry, handReporW(), 16, "Repor", hv, false, !def, false);
+            }
         }
         if (vm.style != 4) {
-            String note = "Dica: o estilo Livre usa os valores abaixo";
+            String note = "Os valores só valem no estilo Livre";
             if (font.width(note) < mainW - 140) g.drawString(font, note, mainX + 10, by - 14, DIM);
         }
         drawPager(g, mx, my, pages, varPage);

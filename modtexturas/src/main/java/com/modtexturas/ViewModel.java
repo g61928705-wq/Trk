@@ -26,8 +26,8 @@ public final class ViewModel {
             "Tamanho Z", "Rotação X", "Rotação Y", "Rotação Z", "Giro do golpe X", "Giro do golpe Y",
             "Giro do golpe Z", "Velocidade (%)"};
     // limites e passo de cada valor (iguais na ordem de LABELS)
-    private static final float[] MIN = {-3, -3, -3, 0.05f, 0.05f, 0.05f, -180, -180, -180, -180, -180, -180, 100};
-    private static final float[] MAX = {3, 3, 3, 3, 3, 3, 180, 180, 180, 180, 180, 180, 300};
+    private static final float[] MIN = {-10, -10, -10, 0.01f, 0.01f, 0.01f, -360, -360, -360, -360, -360, -360, 10};
+    private static final float[] MAX = {10, 10, 10, 10, 10, 10, 360, 360, 360, 360, 360, 360, 500};
     private static final float[] STEP = {0.05f, 0.05f, 0.05f, 0.05f, 0.05f, 0.05f, 5, 5, 5, 5, 5, 5, 10};
     private static final float[] DEF = {0.5f, -0.3f, -0.7f, 0.5f, 0.5f, 0.5f, 0, 0, 0, -80, 90, 0, 100};
 
@@ -80,6 +80,35 @@ public final class ViewModel {
         n = Math.round(n * 1000f) / 1000f;
         v[i] = Math.max(MIN[i], Math.min(MAX[i], n));
         save();
+    }
+
+    public static float def(int i) {
+        return DEF[i];
+    }
+
+    public boolean isDef(int i) {
+        return Math.abs(v[i] - DEF[i]) < 0.0005f;
+    }
+
+    /** Poe um valor (dentro dos limites) e salva. */
+    public void set(int i, float x) {
+        v[i] = Math.max(MIN[i], Math.min(MAX[i], x));
+        save();
+    }
+
+    public void resetOne(int i) {
+        v[i] = DEF[i];
+        save();
+    }
+
+    /** Texto pra caixa de digitar: sem zeros sobrando (0.3, -1, 0.26). */
+    public String edit(int i) {
+        String t = String.format(Locale.ROOT, "%.3f", v[i]);
+        if (t.indexOf('.') >= 0) {
+            t = t.replaceAll("0+$", "");
+            if (t.endsWith(".")) t = t.substring(0, t.length() - 1);
+        }
+        return t;
     }
 
     public String show(int i) {
