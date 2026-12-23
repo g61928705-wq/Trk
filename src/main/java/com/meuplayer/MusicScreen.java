@@ -1414,6 +1414,14 @@ public class MusicScreen extends Screen {
             text(g, "Tocando agora - Os Barões da Pisadinha", mainX + 10, sTop + 110, tc());
         } else if (settingsTab == 5) {
             Config cf = Config.INSTANCE;
+            if (Lyrics.realMod()) {
+                text(g, "LyricsPlus detectado!", mainX + 10, sTop, green());
+                text(g, fit("A letra agora é a do mod LyricsPlus de verdade,", mainW - 20), mainX + 10, sTop + 18, tc());
+                text(g, fit("com o menu dele (Mod Menu, ou o botão do LyricsPlus).", mainW - 20), mainX + 10, sTop + 32, tc());
+                text(g, fit("O Mod Música manda a música tocando pra ele sozinho.", mainW - 20), mainX + 10, sTop + 52, GRAY);
+                text(g, fit("Ele busca a letra no LRCLIB pelo nome do arquivo.", mainW - 20), mainX + 10, sTop + 66, GRAY);
+                text(g, fit("Letra errada? Renomeie assim: Artista - Música.ogg", mainW - 20), mainX + 10, sTop + 86, DIM);
+            } else {
             pill(g, mx, my, mainX + 10, sTop, 170, "Letra no jogo: " + (cf.lyrics ? "sim" : "não"), cf.lyrics);
             pill(g, mx, my, mainX + 186, sTop, mainW - 196, "Letra no menu: " + (cf.lyricsMenu ? "sim" : "não"), cf.lyricsMenu);
             String[] ps = {"embaixo", "em cima", "no meio"};
@@ -1434,7 +1442,8 @@ public class MusicScreen extends Screen {
             if (ml != null) text(g, fit(ml, mainW - 20), mainX + 10, sTop + 98, tc());
             text(g, fit("As letras vêm do LRCLIB (lrclib.net): só o nome da música é enviado.", mainW - 20), mainX + 10, sTop + 116, DIM);
             text(g, fit("Quer uma letra sua? Ponha um .lrc com o mesmo nome na pasta musicas.", mainW - 20), mainX + 10, sTop + 128, DIM);
-            text(g, fit("Ideia do mod LyricsPlus (MIT).", mainW - 20), mainX + 10, sTop + 140, DIM);
+            text(g, fit("Quer o visual completo? Instale o mod LyricsPlus junto.", mainW - 20), mainX + 10, sTop + 140, DIM);
+            }
         } else if (settingsTab == 3) {
             text(g, "Temporizador para dormir", mainX + 10, sTop, GRAY);
             int bw = (mainW - 20 - 3 * 4) / 4;

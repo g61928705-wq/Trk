@@ -69,6 +69,54 @@ public final class Lyrics {
     });
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(6)).build();
 
+    // ---------------------------------------------------------------- ponte com o mod LyricsPlus (o de verdade)
+
+    private static final boolean REAL = FabricLoader.getInstance().isModLoaded("lyricsplus");
+    private int bridgeTick = 0;
+    private String bridgeTrack = "";
+    private String bTitle = "", bArtist = "";
+
+    /** true se o mod LyricsPlus esta instalado: ai ele mostra a letra, com o menu dele. */
+    public static boolean realMod() {
+        return REAL;
+    }
+
+    private void bridge(MusicPlayer p, Path cur) {
+        if (!REAL || ++bridgeTick < 10) return;
+        bridgeTick = 0;
+        String name = cur.getFileName().toString();
+        if (!name.equals(bridgeTrack)) {
+            bridgeTrack = name;
+            String c = clean(name);
+            int d = c.indexOf(" - ");
+            if (d > 0) {
+                bArtist = c.substring(0, d).trim();
+                bTitle = c.substring(d + 3).trim();
+            } else {
+                bArtist = "";
+                bTitle = c;
+            }
+        }
+        com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+        o.addProperty("title", bTitle);
+        o.addProperty("artist", bArtist);
+        o.addProperty("album", "");
+        o.addProperty("durationMs", (long) (p.getLengthSeconds() * 1000));
+        o.addProperty("positionMs", (long) (p.getPositionSeconds() * 1000));
+        o.addProperty("isPlaying", !p.isPaused());
+        final String body = o.toString();
+        pool.submit(() -> {
+            try {
+                HttpRequest r = HttpRequest.newBuilder(URI.create("http://127.0.0.1:8974/update"))
+                        .timeout(Duration.ofSeconds(2))
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8)).build();
+                http.send(r, HttpResponse.BodyHandlers.discarding());
+            } catch (Throwable ignored) {
+            }
+        });
+    }
+
     public Status status() {
         return status;
     }
@@ -90,6 +138,8 @@ public final class Lyrics {
         MusicPlayer p = MusicPlayer.INSTANCE;
         Path cur = p.isActive() ? p.getCurrentPath() : null;
         if (cur == null) return;
+        bridge(p, cur);
+        if (REAL) return; // o LyricsPlus cuida de tudo
         posSec = p.getPositionSeconds();
         posAt = System.nanoTime();
         paused = p.isPaused();
