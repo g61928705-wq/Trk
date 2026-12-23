@@ -542,7 +542,7 @@ public final class Util {
             mc.level.setRainLevel(0f);
             mc.level.setThunderLevel(0f);
         }
-        if (bo("hora")) mc.level.setDayTime(HORAS[Math.floorMod(b("horaVal"), HORAS.length)]);
+        if (bo("hora")) Compat.setTime(mc.level, HORAS[Math.floorMod(b("horaVal"), HORAS.length)]);
 
         // ---- avisos
         if (free && !dead && p.isAlive()) {

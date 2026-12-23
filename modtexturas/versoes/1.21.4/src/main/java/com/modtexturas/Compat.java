@@ -37,4 +37,9 @@ public final class Compat {
     public static void drawHead(GuiGraphics g, net.minecraft.client.player.AbstractClientPlayer p, int x, int y, int size) {
         net.minecraft.client.gui.components.PlayerFaceRenderer.draw(g, p.getSkin(), x, y, size);
     }
+
+    /** Poe a hora do dia so no seu jogo (cliente). */
+    public static void setTime(net.minecraft.client.multiplayer.ClientLevel l, long t) {
+        l.setTimeFromServer(l.getGameTime(), t, false);
+    }
 }
