@@ -1,1 +1,12 @@
-{"key.modtexturas.open":"Abrir o Mod Texturas"}
+{
+  "key.modtexturas.open": "Abrir o Mod Texturas",
+  "key.modtexturas.zoom": "Zoom",
+  "key.modtexturas.esconder": "Esconder interface",
+  "key.modtexturas.agachar": "Agachar travado",
+  "key.modtexturas.andar": "Andar sozinho",
+  "key.modtexturas.atacar": "Segurar ataque",
+  "key.modtexturas.usar": "Segurar usar",
+  "key.modtexturas.marcar": "Marcar local",
+  "key.modtexturas.copiar": "Copiar coordenadas",
+  "key.modtexturas.limpar": "Limpar chat"
+}

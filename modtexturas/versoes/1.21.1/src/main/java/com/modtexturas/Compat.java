@@ -1,0 +1,34 @@
+package com.modtexturas;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.ResourceLocation;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/** Parte que muda de uma versao do Minecraft pra outra. */
+public final class Compat {
+    private Compat() {
+    }
+
+    /** Numero do formato de resource pack desta versao do Minecraft. */
+    public static final int PACK_FORMAT = 34;
+
+    private static final Map<String, ResourceLocation> CACHE = new HashMap<>();
+
+    public static void drawImage(GuiGraphics g, String path, int x, int y, int w, int h, int rw, int rh, int tw, int th) {
+        ResourceLocation id = CACHE.computeIfAbsent(path, p -> ResourceLocation.fromNamespaceAndPath("modtexturas", p));
+        g.blit(id, x, y, w, h, 0f, 0f, rw, rh, tw, th);
+    }
+
+    /** Fundo 800x500 do menu (mesmas imagens do Mod Musica). */
+    public static void drawBg(GuiGraphics g, int idx, int x, int y, int w, int h) {
+        drawImage(g, "textures/gui/bg" + idx + ".png", x, y, w, h, 800, 500, 800, 500);
+    }
+
+    public static KeyMapping newKey(String name, int code) {
+        return new KeyMapping(name, InputConstants.Type.KEYSYM, code, "key.categories.misc");
+    }
+}

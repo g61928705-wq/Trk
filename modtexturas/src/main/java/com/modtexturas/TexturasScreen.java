@@ -248,7 +248,7 @@ public class TexturasScreen extends Screen {
         mainW = pw - SIDE_W;
         by = y0 + ph - BOT_H;
         listTop = y0 + 46;
-        srow = Math.max(12, Math.min(17, (by - 28 - (y0 + 40)) / (Variantes.CATS.length + 1)));
+        srow = Math.max(12, Math.min(17, (by - 28 - (y0 + 40)) / (Variantes.CATS.length + 2)));
         perPage = Math.max(1, (by - 22 - listTop) / ROW_H);
         cols = Math.max(1, (mainW - 20 + GAP) / (TILE_W + GAP));
         rowsGrid = Math.max(1, (by - 22 - listTop + GAP) / (TILE_H + GAP));
@@ -270,6 +270,12 @@ public class TexturasScreen extends Screen {
             listAt = System.currentTimeMillis();
             rebuild();
         });
+        ghost(x0 + 4, y0 + 40 + (Variantes.CATS.length + 1) * srow, SIDE_W - 8, srow, () -> {
+            view = view == 4 ? 0 : 4;
+            utilPage = 0;
+            listAt = System.currentTimeMillis();
+            rebuild();
+        });
         ghost(x0 + 4, by - 24, SIDE_W - 8, 20, () -> {
             view = view == 2 ? 0 : 2;
             listAt = System.currentTimeMillis();
@@ -285,6 +291,7 @@ public class TexturasScreen extends Screen {
         if (view == 0) initList();
         else if (view == 1) initDetail();
         else if (view == 3) initHand();
+        else if (view == 4) initUtil();
         else initSettings();
     }
 
@@ -380,6 +387,167 @@ public class TexturasScreen extends Screen {
 
     private static final String[] HAND_STYLES = ViewModel.STYLES;
     private final int[] hsX = new int[5], hsW = new int[5];
+
+    // ---------------------------------------------------------------- utilidades (50 funcoes)
+    private int utilTab = 0, utilPage = 0;
+    private Util.F utilSel = null;
+    private final Util U = Util.I;
+
+    private List<Util.F> utilList() {
+        List<Util.F> out = new ArrayList<>();
+        for (Util.F f : Util.FEATS) if (f.g == utilTab) out.add(f);
+        return out;
+    }
+
+    private int utilCols() {
+        return mainW >= 300 ? 2 : 1;
+    }
+
+    private int utilRows() {
+        return Math.max(1, (by - 22 - (y0 + 50)) / 20);
+    }
+
+    private int utilCardW() {
+        int c = utilCols();
+        return (mainW - 20 - (c - 1) * 6) / c;
+    }
+
+    private int utilTabW() {
+        return Math.min(60, (mainW - 20) / 4);
+    }
+
+    private void initUtil() {
+        for (int i = 0; i < Util.GRUPOS.length; i++) {
+            final int ti = i;
+            ghost(mainX + 10 + i * utilTabW(), y0 + 28, utilTabW() - 4, 14, () -> {
+                utilTab = ti;
+                utilPage = 0;
+                listAt = System.currentTimeMillis();
+                rebuild();
+            });
+        }
+        ghost(x0 + pw - 94, y0 + 8, 84, 14, () -> {
+            U.allOff();
+            rebuild();
+        });
+        if (mainW >= 280) {
+            ghost(x0 + pw - 94 - 4 - 94, y0 + 8, 94, 14, () -> U.clearMarks());
+        }
+        List<Util.F> list = utilList();
+        int per = utilCols() * utilRows();
+        int pages = Math.max(1, (list.size() + per - 1) / per);
+        if (utilPage >= pages) utilPage = pages - 1;
+        int cw = utilCardW();
+        for (int i = 0; i < per; i++) {
+            int idx = utilPage * per + i;
+            if (idx >= list.size()) break;
+            Util.F f = list.get(idx);
+            int cx = mainX + 10 + (i % utilCols()) * (cw + 6);
+            int cy = y0 + 50 + (i / utilCols()) * 20;
+            if (U.value(f.id) != null) {
+                ghost(cx + cw - 54, cy + 3, 12, 12, () -> U.step(f.id, -1));
+                ghost(cx + cw - 14, cy + 3, 12, 12, () -> U.step(f.id, 1));
+            }
+            ghost(cx, cy, cw, 18, () -> {
+                U.toggle(f.id);
+                utilSel = f;
+            });
+        }
+        if (pages > 1) {
+            int py = by - 18;
+            ghost(x0 + pw - 62, py, 26, 14, () -> {
+                utilPage = (utilPage + pages - 1) % pages;
+                listAt = System.currentTimeMillis();
+                rebuild();
+            });
+            ghost(x0 + pw - 32, py, 26, 14, () -> {
+                utilPage = (utilPage + 1) % pages;
+                listAt = System.currentTimeMillis();
+                rebuild();
+            });
+        }
+    }
+
+    private void drawUtil(GuiGraphics g, int mx, int my) {
+        g.drawString(font, Component.literal("Utilidades").withStyle(ChatFormatting.BOLD), mainX + 10, y0 + 10, WHITE);
+        boolean ho = inside(mx, my, x0 + pw - 94, y0 + 8, 84, 14);
+        button(g, x0 + pw - 94, y0 + 8, 84, 14, "Desligar tudo", ho, false, U.count() > 0, false);
+        if (mainW >= 280) {
+            boolean hm = inside(mx, my, x0 + pw - 94 - 4 - 94, y0 + 8, 94, 14);
+            button(g, x0 + pw - 94 - 4 - 94, y0 + 8, 94, 14, "Apagar locais (" + U.marks.size() + ")", hm, false, !U.marks.isEmpty(), false);
+        }
+        int tw = utilTabW();
+        for (int i = 0; i < Util.GRUPOS.length; i++) {
+            int n = 0, total = 0;
+            for (Util.F f : Util.FEATS) {
+                if (f.g == i) {
+                    total++;
+                    if (U.is(f.id)) n++;
+                }
+            }
+            boolean hv = inside(mx, my, mainX + 10 + i * tw, y0 + 28, tw - 4, 14);
+            button(g, mainX + 10 + i * tw, y0 + 28, tw - 4, 14, Util.GRUPOS[i], hv, utilTab == i, true, false);
+            if (n > 0) {
+                String nb = String.valueOf(n);
+                int bw = font.width(nb) + 6;
+                int bx = mainX + 10 + i * tw + tw - 4 - bw + 2;
+                rfill(g, bx, y0 + 24, bx + bw, y0 + 34, 0xFFFFD34D);
+                g.drawString(font, nb, bx + 3, y0 + 25, 0xFF000000);
+            }
+        }
+        String lig = U.count() + " de " + Util.FEATS.length + " ligadas";
+        int lx = mainX + 10 + 4 * tw + 2;
+        if (lx + font.width(lig) < x0 + pw - 6) g.drawString(font, lig, lx, y0 + 31, DIM);
+
+        List<Util.F> list = utilList();
+        int per = utilCols() * utilRows();
+        int pages = Math.max(1, (list.size() + per - 1) / per);
+        int cw = utilCardW();
+        Util.F hovF = null;
+        for (int i = 0; i < per; i++) {
+            int idx = utilPage * per + i;
+            if (idx >= list.size()) break;
+            Util.F f = list.get(idx);
+            int cx = mainX + 10 + (i % utilCols()) * (cw + 6);
+            int cy = y0 + 50 + (i / utilCols()) * 20;
+            float prog = Math.max(0f, Math.min(1f, (System.currentTimeMillis() - listAt - i * 18L) / 200f));
+            float ease = prog * (2 - prog);
+            if (ease < 0.02f) continue;
+            cx += (int) ((1 - ease) * 14);
+            boolean hov = inside(mx, my, cx, cy, cw, 18);
+            if (hov) hovF = f;
+            tileHov[i] += ((hov ? 1f : 0f) - tileHov[i]) * Math.min(1f, frameDt * 14f);
+            float hv = tileHov[i];
+            boolean on = U.is(f.id);
+            g.fillGradient(cx, cy, cx + cw, cy + 18, withAlpha(mix(on ? 0x1F3A2A : 0x1E1E1E, 0x3A3A3A, hv) & 0xFFFFFF, (int) (0xCC * ease)),
+                    withAlpha(mix(on ? 0x14261C : 0x151515, 0x2A2A2A, hv) & 0xFFFFFF, (int) (0xCC * ease)));
+            g.fill(cx, cy, cx + cw, cy + 1, withAlpha(0xFFFFFF, (int) ((0x14 + 0x14 * hv) * ease)));
+            if (on) ring(g, cx, cy, cx + cw, cy + 18, withAlpha(green(), (int) (0x70 * ease)));
+            else if (hv > 0.05f) ring(g, cx, cy, cx + cw, cy + 18, withAlpha(0xFFFFFF, (int) (hv * 0x40 * ease)));
+            // interruptor
+            rfill(g, cx + 5, cy + 5, cx + 25, cy + 13, on ? green() : 0xFF3A3A3A);
+            int kx = on ? cx + 17 : cx + 7;
+            rfill(g, kx, cy + 6, kx + 6, cy + 12, on ? onAccent() : 0xFFB0B0B0);
+            String val = U.value(f.id);
+            int right = val != null ? 58 : 4;
+            g.drawString(font, fit(f.nome, cw - 30 - right), cx + 30, cy + 5, withAlpha(on ? 0xFFFFFF : 0xE2E2E2, (int) (255 * ease)));
+            if (val != null) {
+                boolean hm = inside(mx, my, cx + cw - 54, cy + 3, 12, 12);
+                boolean hp = inside(mx, my, cx + cw - 14, cy + 3, 12, 12);
+                button(g, cx + cw - 54, cy + 3, 12, 12, "-", hm, false, true, false);
+                button(g, cx + cw - 14, cy + 3, 12, 12, "+", hp, false, true, false);
+                centered(g, val, cx + cw - 34, cy + 5, YEL);
+            }
+        }
+        Util.F show = hovF != null ? hovF : utilSel;
+        if (show != null) {
+            String d = show.nome + ": " + show.desc;
+            g.drawString(font, fit(d, mainW - 100), mainX + 10, by - 14, GRAY);
+        } else {
+            g.drawString(font, "Toque numa função para ligar ou desligar.", mainX + 10, by - 14, DIM);
+        }
+        drawPager(g, mx, my, pages, utilPage);
+    }
 
     private int handRowsVisible() {
         return Math.max(1, (by - 22 - (y0 + 68)) / 16);
@@ -573,6 +741,7 @@ public class TexturasScreen extends Screen {
         if (view == 0) drawList(g, mx, my);
         else if (view == 1) drawDetail(g, mx, my);
         else if (view == 3) drawHand(g, mx, my);
+        else if (view == 4) drawUtil(g, mx, my);
         else drawSettings(g, mx, my);
         drawBottom(g, mx, my);
 
@@ -634,6 +803,9 @@ public class TexturasScreen extends Screen {
         g.fillGradient(x0 + 10, hy - 2, x0 + SIDE_W - 10, hy - 1, 0x10FFFFFF, withAlpha(green(), 0x60));
         sideRow(g, 10, x0 + 4, hy + 1, SIDE_W - 8, srow - 2, "Mão (view model)", null, view == 3,
                 inside(mx, my, x0 + 4, hy, SIDE_W - 8, srow), false);
+        int uy = hy + srow;
+        sideRow(g, 12, x0 + 4, uy + 1, SIDE_W - 8, srow - 2, "Utilidades", String.valueOf(Util.FEATS.length), view == 4,
+                inside(mx, my, x0 + 4, uy, SIDE_W - 8, srow), false);
         sideRow(g, 11, x0 + 4, by - 24, SIDE_W - 8, 20, "Configurações", null, view == 2,
                 inside(mx, my, x0 + 4, by - 24, SIDE_W - 8, 20), true);
     }

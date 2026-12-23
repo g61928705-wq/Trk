@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mc: ['1.20.1', '1.21.4', '1.21.11']
+        mc: ['1.20.1', '1.21.1', '1.21.4', '1.21.11']
     defaults:
       run:
         working-directory: modtexturas
@@ -59,4 +59,4 @@ jobs:
         run: |
           ls -l jars
           gh release delete mod-texturas --yes --cleanup-tag || true
-          gh release create mod-texturas jars/*.jar --title "Mod Texturas (jars prontos)" --notes "Escolha o jar da sua versao do Minecraft (1.20.1, 1.21.4 ou 1.21.11) e coloque na pasta mods, junto com o Fabric API. No jogo, aperte U para abrir o menu."
+          gh release create mod-texturas jars/*.jar --title "Mod Texturas (jars prontos)" --notes "Escolha o jar da sua versao do Minecraft (1.20.1, 1.21.1, 1.21.4 ou 1.21.11) e coloque na pasta mods, junto com o Fabric API. No jogo, aperte U para abrir o menu."
