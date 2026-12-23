@@ -32,4 +32,9 @@ public final class Compat {
     public static KeyMapping newKey(String name, int code) {
         return new KeyMapping(name, InputConstants.Type.KEYSYM, code, KeyMapping.Category.MISC);
     }
+
+    /** Cabeca (rosto) de um jogador. */
+    public static void drawHead(GuiGraphics g, net.minecraft.client.player.AbstractClientPlayer p, int x, int y, int size) {
+        net.minecraft.client.gui.components.PlayerFaceRenderer.draw(g, p.getSkin(), x, y, size);
+    }
 }

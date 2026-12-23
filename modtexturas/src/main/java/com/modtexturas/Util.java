@@ -11,6 +11,9 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.multiplayer.ServerData;
@@ -114,6 +117,65 @@ public final class Util {
             new F("pausa", 3, "Lembrete de pausa", "Lembra de descansar. Toque em - e + para os minutos."),
     };
 
+    // ---------------------------------------------------------------- Box PvP (alvo, anel, inventario, clima e hora)
+
+    public static final class Opt {
+        public final String id, label;
+        public final String[] ch; // null = liga/desliga
+        public final int def;
+
+        Opt(String id, String label, String[] ch, int def) {
+            this.id = id;
+            this.label = label;
+            this.ch = ch;
+            this.def = def;
+        }
+    }
+
+    public static final String[] BOX_TABS = {"Alvo", "Anel", "Inventário", "Clima e hora"};
+    public static final Opt[][] BOX = {
+            {new Opt("alvo", "HUD do alvo", null, 0),
+                    new Opt("alvoPos", "Posição", new String[]{"Acima da mira", "Abaixo da mira", "Topo da tela"}, 0),
+                    new Opt("alvoDist", "Mostrar distância", null, 1),
+                    new Opt("alvoVida", "Mostrar vida em número", null, 1),
+                    new Opt("alvoArm", "Mostrar armadura do alvo", null, 1)},
+            {new Opt("anel", "Anel no alvo", null, 0),
+                    new Opt("anelEst", "Estilo", new String[]{"Anel", "Anel duplo", "Espiral"}, 0),
+                    new Opt("anelCor", "Cor", new String[]{"Branco", "Fogo", "Azul", "Verde", "Elétrico", "Coração", "Rosa"}, 0),
+                    new Opt("anelHit", "Efeito ao acertar", null, 0)},
+            {new Opt("inv", "Inventário na tela", null, 0),
+                    new Opt("invPos", "Posição", new String[]{"Esquerda", "Direita", "Baixo esquerda"}, 0),
+                    new Opt("invHot", "Mostrar a hotbar junto", null, 0)},
+            {new Opt("clima", "Clima limpo (só no seu jogo)", null, 0),
+                    new Opt("hora", "Hora fixa (só no seu jogo)", null, 0),
+                    new Opt("horaVal", "Hora", new String[]{"Amanhecer", "Meio-dia", "Pôr do sol", "Noite", "Madrugada"}, 1)}
+    };
+    private static final int[] HORAS = {0, 6000, 12000, 18000, 22500};
+
+    public final Map<String, Integer> box = new LinkedHashMap<>();
+
+    private static Opt optOf(String id) {
+        for (Opt[] t : BOX) for (Opt o : t) if (o.id.equals(id)) return o;
+        return null;
+    }
+
+    public int b(String id) {
+        Integer v = box.get(id);
+        if (v != null) return v;
+        Opt o = optOf(id);
+        return o == null ? 0 : o.def;
+    }
+
+    public boolean bo(String id) {
+        return b(id) != 0;
+    }
+
+    public void bstep(Opt o, int d) {
+        if (o.ch == null) box.put(o.id, bo(o.id) ? 0 : 1);
+        else box.put(o.id, Math.floorMod(b(o.id) + d, o.ch.length));
+        save();
+    }
+
     public final Map<String, Boolean> on = new LinkedHashMap<>();
     public int fov = 90, zoomFov = 30, pausaMin = 45;
 
@@ -181,6 +243,9 @@ public final class Util {
                     on.put(e.getKey(), e.getValue().getAsBoolean());
                 }
             }
+            if (o.has("box")) {
+                for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("box").entrySet()) box.put(e.getKey(), e.getValue().getAsInt());
+            }
             if (o.has("fov")) fov = Mth.clamp(o.get("fov").getAsInt(), 30, 110);
             if (o.has("zoomFov")) zoomFov = Mth.clamp(o.get("zoomFov").getAsInt(), 30, 70);
             if (o.has("pausaMin")) pausaMin = Mth.clamp(o.get("pausaMin").getAsInt(), 5, 180);
@@ -206,6 +271,9 @@ public final class Util {
             JsonObject jo = new JsonObject();
             for (Map.Entry<String, Boolean> e : on.entrySet()) jo.addProperty(e.getKey(), e.getValue());
             o.add("on", jo);
+            JsonObject bo = new JsonObject();
+            for (Map.Entry<String, Integer> e : box.entrySet()) bo.addProperty(e.getKey(), e.getValue());
+            o.add("box", bo);
             o.addProperty("fov", fov);
             o.addProperty("zoomFov", zoomFov);
             o.addProperty("pausaMin", pausaMin);
@@ -456,6 +524,26 @@ public final class Util {
             p.removeEffect(MobEffects.NIGHT_VISION);
         }
 
+        // ---- Box PvP: alvo, anel, clima e hora
+        LivingEntity tg = currentTarget(mc);
+        if (tg != null && bo("anel")) ring(mc, tg);
+        if (tg != null && bo("anelHit")) {
+            if (tg.hurtTime > lastHurt) {
+                for (int i = 0; i < 12; i++) {
+                    mc.level.addParticle(ParticleTypes.CRIT, tg.getX(), tg.getY() + tg.getBbHeight() * 0.6, tg.getZ(),
+                            (Math.random() - 0.5) * 0.6, Math.random() * 0.4, (Math.random() - 0.5) * 0.6);
+                }
+            }
+            lastHurt = tg.hurtTime;
+        } else {
+            lastHurt = 0;
+        }
+        if (bo("clima")) {
+            mc.level.setRainLevel(0f);
+            mc.level.setThunderLevel(0f);
+        }
+        if (bo("hora")) mc.level.setDayTime(HORAS[Math.floorMod(b("horaVal"), HORAS.length)]);
+
         // ---- avisos
         if (free && !dead && p.isAlive()) {
             long now = System.currentTimeMillis();
@@ -488,6 +576,143 @@ public final class Util {
             }
         }
         if (!is("pausa")) lastBreak = System.currentTimeMillis();
+    }
+
+    // ---------------------------------------------------------------- alvo
+
+    private LivingEntity target;
+    private long targetAt;
+    private float shownHp;
+    private int lastHurt;
+
+    private LivingEntity currentTarget(Minecraft mc) {
+        long now = System.currentTimeMillis();
+        LivingEntity c = mc.crosshairPickEntity instanceof LivingEntity le && le != mc.player ? le : null;
+        if (c != null) {
+            if (c != target) shownHp = c.getHealth();
+            target = c;
+            targetAt = now;
+        } else if (target != null && (target.isRemoved() || !target.isAlive() || now - targetAt > 2500)) {
+            target = null;
+        }
+        return target;
+    }
+
+    private void ring(Minecraft mc, LivingEntity t) {
+        ParticleOptions[] cores = {ParticleTypes.END_ROD, ParticleTypes.FLAME, ParticleTypes.SOUL_FIRE_FLAME,
+                ParticleTypes.HAPPY_VILLAGER, ParticleTypes.ELECTRIC_SPARK, ParticleTypes.HEART, ParticleTypes.CHERRY_LEAVES};
+        ParticleOptions po = cores[Math.floorMod(b("anelCor"), cores.length)];
+        int est = b("anelEst");
+        long gt = mc.level.getGameTime();
+        double ang = gt * 0.35;
+        double r = t.getBbWidth() * 0.7 + 0.25;
+        double hh = t.getBbHeight();
+        for (int i = 0; i < 3; i++) {
+            double a = ang + i * Math.PI * 2 / 3;
+            double x = t.getX() + Math.cos(a) * r, z = t.getZ() + Math.sin(a) * r;
+            if (est == 2) {
+                mc.level.addParticle(po, x, t.getY() + ((gt % 30) / 30.0) * hh, z, 0, 0, 0);
+            } else {
+                mc.level.addParticle(po, x, t.getY() + 0.1, z, 0, 0, 0);
+                if (est == 1) mc.level.addParticle(po, x, t.getY() + hh * 0.95, z, 0, 0, 0);
+            }
+        }
+    }
+
+    private static int hpColor(float f) {
+        return f > 0.6f ? 0xFF55E060 : f > 0.3f ? 0xFFFFD34D : 0xFFFF5555;
+    }
+
+    /** Painel do alvo (cabeca, nome, vida, distancia). Usado no jogo e na previa do menu. */
+    public void drawTarget(GuiGraphics g, Minecraft mc, LivingEntity t, int x, int y) {
+        boolean arm = bo("alvoArm");
+        ItemStack[] pieces = {t.getItemBySlot(EquipmentSlot.HEAD), t.getItemBySlot(EquipmentSlot.CHEST),
+                t.getItemBySlot(EquipmentSlot.LEGS), t.getItemBySlot(EquipmentSlot.FEET)};
+        boolean anyArm = false;
+        for (ItemStack st : pieces) if (!st.isEmpty()) anyArm = true;
+        int w = 158 + (arm && anyArm ? 70 : 0), h = 38;
+        int accent = Variantes.ACCENTS[Variantes.I.accent];
+        g.fill(x + 1, y, x + w - 1, y + h, 0xB0101010);
+        g.fill(x, y + 1, x + w, y + h - 1, 0xB0101010);
+        g.fill(x + 1, y, x + w - 1, y + 1, 0xFF000000 | accent);
+        float hp = t.getHealth(), max = Math.max(1f, t.getMaxHealth());
+        shownHp += (hp - shownHp) * 0.15f;
+        if (Math.abs(shownHp - hp) < 0.05f) shownHp = hp;
+        // cabeca
+        if (t instanceof AbstractClientPlayer ap) {
+            Compat.drawHead(g, ap, x + 5, y + 5, 28);
+        } else {
+            g.fill(x + 5, y + 5, x + 33, y + 33, 0xFF3A3A3A);
+            String l = t.getName().getString();
+            g.drawString(mc.font, l.isEmpty() ? "?" : l.substring(0, 1).toUpperCase(), x + 16, y + 15, 0xFFFFFFFF);
+        }
+        // nome
+        String nome = t.getName().getString();
+        while (nome.length() > 1 && mc.font.width(nome) > 100) nome = nome.substring(0, nome.length() - 1);
+        g.drawString(mc.font, nome, x + 38, y + 5, 0xFFFFFFFF);
+        // vantagem de vida
+        LocalPlayer me = mc.player;
+        if (me != null && me != t) {
+            boolean ahead = me.getHealth() + me.getAbsorptionAmount() >= hp;
+            g.drawString(mc.font, ahead ? "▲" : "▼", x + w - 12, y + 5, ahead ? 0xFF55E060 : 0xFFFF5555);
+        }
+        // barra de vida
+        int bx = x + 38, by2 = y + 17, bw = 112;
+        g.fill(bx, by2, bx + bw, by2 + 6, 0xA0000000);
+        int fw = (int) (bw * Math.max(0f, Math.min(1f, shownHp / max)));
+        g.fill(bx, by2, bx + fw, by2 + 6, hpColor(hp / max));
+        g.fill(bx, by2, bx + fw, by2 + 1, 0x40FFFFFF);
+        // textos
+        if (bo("alvoVida")) g.drawString(mc.font, "♥ " + (Math.round(hp * 10f) / 10f) + "/" + (int) max, x + 38, y + 26, 0xFFFF8080);
+        if (bo("alvoDist") && me != null) {
+            String d = String.format("%.1f m", me.distanceTo(t));
+            g.drawString(mc.font, d, x + 152 - mc.font.width(d), y + 26, 0xFFB0E0FF);
+        }
+        // armadura
+        if (arm && anyArm) {
+            int ax = x + 158;
+            for (ItemStack st : pieces) {
+                if (!st.isEmpty()) g.renderItem(st, ax, y + 11);
+                ax += 17;
+            }
+        }
+    }
+
+    private void invHud(GuiGraphics g, Minecraft mc, LocalPlayer p, int w, int h) {
+        boolean hot = bo("invHot");
+        int cell = 18, pad = 4;
+        int pw = 9 * cell + pad * 2, ph = (hot ? 4 : 3) * cell + pad * 2 + (hot ? 3 : 0);
+        int pos = b("invPos");
+        int x = pos == 1 ? w - pw - 4 : 4;
+        int y = pos == 2 ? h - ph - 28 : h / 2 - ph / 2;
+        g.fill(x, y, x + pw, y + ph, 0x90101010);
+        int accent = Variantes.ACCENTS[Variantes.I.accent];
+        g.fill(x, y, x + pw, y + 1, 0xFF000000 | accent);
+        var inv = p.getInventory();
+        for (int r = 0; r < 3; r++) {
+            for (int c = 0; c < 9; c++) {
+                int sx = x + pad + c * cell, sy = y + pad + r * cell;
+                g.fill(sx, sy, sx + cell - 1, sy + cell - 1, 0x60000000);
+                ItemStack st = inv.getItem(9 + r * 9 + c);
+                if (!st.isEmpty()) {
+                    g.renderItem(st, sx + 1, sy + 1);
+                    g.renderItemDecorations(mc.font, st, sx + 1, sy + 1);
+                }
+            }
+        }
+        if (hot) {
+            int sy = y + pad + 3 * cell + 3;
+            for (int c = 0; c < 9; c++) {
+                int sx = x + pad + c * cell;
+                ItemStack st = inv.getItem(c);
+                boolean sel = !st.isEmpty() && st == p.getMainHandItem();
+                g.fill(sx, sy, sx + cell - 1, sy + cell - 1, sel ? (0x90000000 | (accent & 0xFFFFFF)) : 0x60000000);
+                if (!st.isEmpty()) {
+                    g.renderItem(st, sx + 1, sy + 1);
+                    g.renderItemDecorations(mc.font, st, sx + 1, sy + 1);
+                }
+            }
+        }
     }
 
     // ---------------------------------------------------------------- HUD
@@ -673,6 +898,19 @@ public final class Util {
                 iconRow(g, mc, st, t, w - tw - 4, ry, c);
             }
         }
+
+        // HUD do alvo
+        if (bo("alvo")) {
+            LivingEntity tg = currentTarget(mc);
+            if (tg != null) {
+                int pos = b("alvoPos");
+                int tw = 158 + (bo("alvoArm") ? 70 : 0);
+                int tx = w / 2 - Math.min(tw, 228) / 2;
+                int ty = pos == 0 ? h / 2 - 70 : pos == 1 ? h / 2 + 30 : 10;
+                drawTarget(g, mc, tg, tx, ty);
+            }
+        }
+        if (bo("inv")) invHud(g, mc, p, w, h);
 
         // contadores (canto de baixo, a esquerda)
         int cx = 4;

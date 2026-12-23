@@ -248,7 +248,7 @@ public class TexturasScreen extends Screen {
         mainW = pw - SIDE_W;
         by = y0 + ph - BOT_H;
         listTop = y0 + 46;
-        srow = Math.max(12, Math.min(17, (by - 28 - (y0 + 40)) / (Variantes.CATS.length + 2)));
+        srow = Math.max(12, Math.min(17, (by - 28 - (y0 + 40)) / (Variantes.CATS.length + 3)));
         perPage = Math.max(1, (by - 22 - listTop) / ROW_H);
         cols = Math.max(1, (mainW - 20 + GAP) / (TILE_W + GAP));
         rowsGrid = Math.max(1, (by - 22 - listTop + GAP) / (TILE_H + GAP));
@@ -276,6 +276,11 @@ public class TexturasScreen extends Screen {
             listAt = System.currentTimeMillis();
             rebuild();
         });
+        ghost(x0 + 4, y0 + 40 + (Variantes.CATS.length + 2) * srow, SIDE_W - 8, srow, () -> {
+            view = view == 5 ? 0 : 5;
+            listAt = System.currentTimeMillis();
+            rebuild();
+        });
         ghost(x0 + 4, by - 24, SIDE_W - 8, 20, () -> {
             view = view == 2 ? 0 : 2;
             listAt = System.currentTimeMillis();
@@ -292,6 +297,7 @@ public class TexturasScreen extends Screen {
         else if (view == 1) initDetail();
         else if (view == 3) initHand();
         else if (view == 4) initUtil();
+        else if (view == 5) initBox();
         else initSettings();
     }
 
@@ -387,6 +393,92 @@ public class TexturasScreen extends Screen {
 
     private static final String[] HAND_STYLES = ViewModel.STYLES;
     private final int[] hsX = new int[5], hsW = new int[5];
+
+    // ---------------------------------------------------------------- Box PvP
+    private int boxTab = 0;
+
+    private int boxTabW() {
+        return Math.min(78, (mainW - 20) / 4);
+    }
+
+    private void initBox() {
+        for (int i = 0; i < Util.BOX_TABS.length; i++) {
+            final int ti = i;
+            ghost(mainX + 10 + i * boxTabW(), y0 + 28, boxTabW() - 4, 14, () -> {
+                boxTab = ti;
+                listAt = System.currentTimeMillis();
+                rebuild();
+            });
+        }
+        Util.Opt[] opts = Util.BOX[boxTab];
+        int cw = mainW - 20;
+        for (int i = 0; i < opts.length; i++) {
+            final Util.Opt o = opts[i];
+            int cy = y0 + 50 + i * 22;
+            if (o.ch != null) {
+                ghost(mainX + 10 + cw - 128, cy + 3, 14, 14, () -> U.bstep(o, -1));
+                ghost(mainX + 10 + cw - 18, cy + 3, 14, 14, () -> U.bstep(o, 1));
+            }
+            ghost(mainX + 10, cy, cw, 20, () -> U.bstep(o, 1));
+        }
+    }
+
+    private void drawBox(GuiGraphics g, int mx, int my) {
+        g.drawString(font, Component.literal("Box PvP").withStyle(ChatFormatting.BOLD), mainX + 10, y0 + 10, WHITE);
+        String sub = "alvo, anel, inventário, clima e hora";
+        if (font.width(sub) < mainW - 90) g.drawString(font, sub, x0 + pw - 10 - font.width(sub), y0 + 10, DIM);
+        int tw = boxTabW();
+        for (int i = 0; i < Util.BOX_TABS.length; i++) {
+            boolean hv = inside(mx, my, mainX + 10 + i * tw, y0 + 28, tw - 4, 14);
+            button(g, mainX + 10 + i * tw, y0 + 28, tw - 4, 14, fit(Util.BOX_TABS[i], tw - 10), hv, boxTab == i, true, false);
+        }
+        Util.Opt[] opts = Util.BOX[boxTab];
+        int cw = mainW - 20;
+        for (int i = 0; i < opts.length; i++) {
+            Util.Opt o = opts[i];
+            int cx = mainX + 10, cy = y0 + 50 + i * 22;
+            float prog = Math.max(0f, Math.min(1f, (System.currentTimeMillis() - listAt - i * 30L) / 220f));
+            float ease = prog * (2 - prog);
+            if (ease < 0.02f) continue;
+            cx += (int) ((1 - ease) * 16);
+            boolean hov = inside(mx, my, cx, cy, cw, 20);
+            tileHov[i] += ((hov ? 1f : 0f) - tileHov[i]) * Math.min(1f, frameDt * 14f);
+            float hv = tileHov[i];
+            boolean isOn = o.ch == null && U.bo(o.id);
+            g.fillGradient(cx, cy, cx + cw, cy + 20, withAlpha(mix(isOn ? 0x1F3A2A : 0x1E1E1E, 0x3A3A3A, hv) & 0xFFFFFF, (int) (0xCC * ease)),
+                    withAlpha(mix(isOn ? 0x14261C : 0x151515, 0x2A2A2A, hv) & 0xFFFFFF, (int) (0xCC * ease)));
+            g.fill(cx, cy, cx + cw, cy + 1, withAlpha(0xFFFFFF, (int) ((0x14 + 0x14 * hv) * ease)));
+            if (isOn) ring(g, cx, cy, cx + cw, cy + 20, withAlpha(green(), (int) (0x70 * ease)));
+            else if (hv > 0.05f) ring(g, cx, cy, cx + cw, cy + 20, withAlpha(0xFFFFFF, (int) (hv * 0x40 * ease)));
+            if (o.ch == null) {
+                rfill(g, cx + 6, cy + 6, cx + 26, cy + 14, isOn ? green() : 0xFF3A3A3A);
+                int kx = isOn ? cx + 18 : cx + 8;
+                rfill(g, kx, cy + 7, kx + 6, cy + 13, isOn ? onAccent() : 0xFFB0B0B0);
+                g.drawString(font, fit(o.label, cw - 40), cx + 32, cy + 6, withAlpha(isOn ? 0xFFFFFF : 0xE2E2E2, (int) (255 * ease)));
+            } else {
+                g.drawString(font, fit(o.label, cw - 150), cx + 8, cy + 6, withAlpha(0xE2E2E2, (int) (255 * ease)));
+                boolean hm = inside(mx, my, mainX + 10 + cw - 128, cy + 3, 14, 14);
+                boolean hp = inside(mx, my, mainX + 10 + cw - 18, cy + 3, 14, 14);
+                button(g, mainX + 10 + cw - 128, cy + 3, 14, 14, "<", hm, false, true, false);
+                button(g, mainX + 10 + cw - 18, cy + 3, 14, 14, ">", hp, false, true, false);
+                centered(g, o.ch[U.b(o.id)], mainX + 10 + cw - 73, cy + 6, YEL);
+            }
+        }
+        net.minecraft.client.Minecraft mcl = net.minecraft.client.Minecraft.getInstance();
+        if (boxTab == 0 && mcl.player != null) {
+            int py = y0 + 50 + opts.length * 22 + 6;
+            if (py + 42 < by - 4) {
+                g.drawString(font, "Prévia:", mainX + 10, py + 14, DIM);
+                U.drawTarget(g, mcl, mcl.player, mainX + 56, py);
+            }
+        } else if (boxTab == 1) {
+            String n = "O anel aparece em volta de quem você mira. São partículas, só você vê.";
+            g.drawString(font, fit(n, mainW - 20), mainX + 10, by - 14, DIM);
+        } else if (boxTab == 3) {
+            String n = "Só muda o seu jogo. Em alguns servidores o clima e a hora podem voltar sozinhos.";
+            g.drawString(font, fit(n, mainW - 20), mainX + 10, by - 14, DIM);
+        }
+    }
 
     // ---------------------------------------------------------------- utilidades (50 funcoes)
     private int utilTab = 0, utilPage = 0;
@@ -742,6 +834,7 @@ public class TexturasScreen extends Screen {
         else if (view == 1) drawDetail(g, mx, my);
         else if (view == 3) drawHand(g, mx, my);
         else if (view == 4) drawUtil(g, mx, my);
+        else if (view == 5) drawBox(g, mx, my);
         else drawSettings(g, mx, my);
         drawBottom(g, mx, my);
 
@@ -806,6 +899,9 @@ public class TexturasScreen extends Screen {
         int uy = hy + srow;
         sideRow(g, 12, x0 + 4, uy + 1, SIDE_W - 8, srow - 2, "Utilidades", String.valueOf(Util.FEATS.length), view == 4,
                 inside(mx, my, x0 + 4, uy, SIDE_W - 8, srow), false);
+        int boxY = hy + 2 * srow;
+        sideRow(g, 13, x0 + 4, boxY + 1, SIDE_W - 8, srow - 2, "Box PvP", null, view == 5,
+                inside(mx, my, x0 + 4, boxY, SIDE_W - 8, srow), false);
         sideRow(g, 11, x0 + 4, by - 24, SIDE_W - 8, 20, "Configurações", null, view == 2,
                 inside(mx, my, x0 + 4, by - 24, SIDE_W - 8, 20), true);
     }
