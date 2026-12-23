@@ -21,8 +21,6 @@ import java.util.Locale;
  * (basico, entra, sai, desce, livre) e o valor padrao de cada opcao vem de la.
  */
 public final class ViewModel {
-    public static final ViewModel I = new ViewModel();
-
     public static final String[] STYLES = {"Básico", "Entra", "Sai", "Desce", "Livre"};
     public static final String[] LABELS = {"Posição X", "Posição Y", "Posição Z", "Tamanho X", "Tamanho Y",
             "Tamanho Z", "Rotação X", "Rotação Y", "Rotação Z", "Giro do golpe X", "Giro do golpe Y",
@@ -32,6 +30,8 @@ public final class ViewModel {
     private static final float[] MAX = {3, 3, 3, 3, 3, 3, 180, 180, 180, 180, 180, 180, 300};
     private static final float[] STEP = {0.05f, 0.05f, 0.05f, 0.05f, 0.05f, 0.05f, 5, 5, 5, 5, 5, 5, 10};
     private static final float[] DEF = {0.5f, -0.3f, -0.7f, 0.5f, 0.5f, 0.5f, 0, 0, 0, -80, 90, 0, 100};
+
+    public static final ViewModel I = new ViewModel();
 
     public boolean on = false;
     public int style = 0;
