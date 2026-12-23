@@ -1415,9 +1415,9 @@ public class MusicScreen extends Screen {
         } else if (settingsTab == 5) {
             Config cf = Config.INSTANCE;
             if (Lyrics.realMod()) {
-                text(g, "LyricsPlus detectado!", mainX + 10, sTop, green());
-                text(g, fit("A letra agora é a do mod LyricsPlus de verdade,", mainW - 20), mainX + 10, sTop + 18, tc());
-                text(g, fit("com o menu dele (Mod Menu, ou o botão do LyricsPlus).", mainW - 20), mainX + 10, sTop + 32, tc());
+                text(g, "By Trk Mod detectado!", mainX + 10, sTop, green());
+                text(g, fit("A letra agora é a do By Trk Mod,", mainW - 20), mainX + 10, sTop + 18, tc());
+                text(g, fit("com o menu dele (Mod Menu, ou o botão do By Trk Mod).", mainW - 20), mainX + 10, sTop + 32, tc());
                 text(g, fit("O Mod Música manda a música tocando pra ele sozinho.", mainW - 20), mainX + 10, sTop + 52, GRAY);
                 text(g, fit("Ele busca a letra no LRCLIB pelo nome do arquivo.", mainW - 20), mainX + 10, sTop + 66, GRAY);
                 text(g, fit("Letra errada? Renomeie assim: Artista - Música.ogg", mainW - 20), mainX + 10, sTop + 86, DIM);
@@ -1442,7 +1442,7 @@ public class MusicScreen extends Screen {
             if (ml != null) text(g, fit(ml, mainW - 20), mainX + 10, sTop + 98, tc());
             text(g, fit("As letras vêm do LRCLIB (lrclib.net): só o nome da música é enviado.", mainW - 20), mainX + 10, sTop + 116, DIM);
             text(g, fit("Quer uma letra sua? Ponha um .lrc com o mesmo nome na pasta musicas.", mainW - 20), mainX + 10, sTop + 128, DIM);
-            text(g, fit("Quer o visual completo? Instale o mod LyricsPlus junto.", mainW - 20), mainX + 10, sTop + 140, DIM);
+            text(g, fit("Quer o visual completo? Na 1.21.11 ele já vem junto.", mainW - 20), mainX + 10, sTop + 140, DIM);
             }
         } else if (settingsTab == 3) {
             text(g, "Temporizador para dormir", mainX + 10, sTop, GRAY);

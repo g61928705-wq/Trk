@@ -3,7 +3,7 @@
   "id": "meuplayer",
   "version": "${version}",
   "name": "Mod Música",
-  "description": "Player de musicas OGG dentro do Minecraft, estilo Spotify. Inclui o mod LyricsPlus (por FRK, licenca MIT) para letras sincronizadas.",
+  "description": "Player de musicas OGG dentro do Minecraft, estilo Spotify. Inclui o By Trk Mod (letras sincronizadas, baseado no LyricsPlus por FRK, licenca MIT).",
   "authors": [
     "Eu"
   ],
