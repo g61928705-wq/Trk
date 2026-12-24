@@ -403,7 +403,7 @@ public class TexturasScreen extends Screen {
     private int boxTab = 0;
 
     private int boxTabW() {
-        return Math.min(78, (mainW - 20) / 4);
+        return Math.min(78, (mainW - 20) / Util.BOX_TABS.length);
     }
 
     private void initBox() {

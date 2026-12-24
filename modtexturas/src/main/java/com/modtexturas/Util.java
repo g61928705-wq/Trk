@@ -132,7 +132,7 @@ public final class Util {
         }
     }
 
-    public static final String[] BOX_TABS = {"Alvo", "Anel", "Inventário", "Clima e hora", "Abates"};
+    public static final String[] BOX_TABS = {"Alvo", "Anel", "Inventário", "Clima e hora", "Abates", "Paisagem"};
     public static final Opt[][] BOX = {
             {new Opt("alvo", "HUD do alvo", null, 0),
                     new Opt("alvoPos", "Posição", new String[]{"Acima da mira", "Abaixo da mira", "Topo da tela"}, 0),
@@ -154,7 +154,12 @@ public final class Util {
                     new Opt("killWho", "Contra quem", new String[]{"Só jogadores", "Jogadores e mobs"}, 0),
                     new Opt("killTxt", "Texto ABATE na tela", null, 1),
                     new Opt("killSom", "Sons da animação", null, 1),
-                    new Opt("killTest", "Testar agora (boneco falso)", new String[]{"Toque aqui"}, 0)}
+                    new Opt("killTest", "Testar agora (boneco falso)", new String[]{"Toque aqui"}, 0)},
+            {new Opt("scene", "Filtro de cor", Scene.FILTERS, 0),
+                    new Opt("sceneInt", "Intensidade do filtro", Scene.INT, 1),
+                    new Opt("sceneVig", "Bordas escuras (vinheta)", null, 0),
+                    new Opt("sceneFx", "Ambiente", Scene.FX, 0),
+                    new Opt("sceneDen", "Quantidade do ambiente", Scene.DEN, 1)}
     };
     private static final int[] HORAS = {0, 6000, 12000, 18000, 22500};
 
@@ -426,6 +431,7 @@ public final class Util {
         boolean free = mc.screen == null;
         try {
             Kills.I.tick(mc);
+            Scene.I.tick(mc);
         } catch (Throwable ignored) {
         }
 
@@ -786,6 +792,7 @@ public final class Util {
             fpsAt = now;
         }
         LocalPlayer p = mc.player;
+        Scene.I.draw(g, mc);
         if (p == null || mc.level == null || mc.options.hideGui) return;
 
         // CPS
