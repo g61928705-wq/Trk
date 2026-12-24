@@ -27,7 +27,7 @@ public final class Kills {
 
     private static final class Anim {
         int type, t;
-        double x, y, z, dx, dz;
+        double x, y, z, dx, dz, bx, bz;
         float yaw;
         Entity victim, prop, prop2;
         int win;
@@ -99,7 +99,7 @@ public final class Kills {
     private void trigger(Minecraft mc, LivingEntity v, int forced, boolean fake) {
         Util U = Util.I;
         int type = forced >= 0 ? forced : U.b("killAnim");
-        if (type > 5) type = mc.level.random.nextInt(6);
+        if (type > 6) type = mc.level.random.nextInt(7);
         streak = now - lastKill < 200 ? streak + 1 : 1;
         lastKill = now;
         if (U.bo("killTxt")) {
@@ -125,6 +125,17 @@ public final class Kills {
         } else if (type == 3) {
             Compat.spawn(mc.level, EntityType.LIGHTNING_BOLT, a.x, a.y, a.z, e -> {
                 if (e instanceof net.minecraft.world.entity.LightningBolt lb) lb.setVisualOnly(true);
+            });
+        } else if (type == 6) {
+            double ry = Math.toRadians(v.getYRot());
+            a.bx = Math.sin(ry);
+            a.bz = -Math.cos(ry);
+            a.prop = Compat.spawn(mc.level, EntityType.VINDICATOR, a.x + a.bx * 8, a.y, a.z + a.bz * 8, e -> {
+                if (e instanceof LivingEntity le) {
+                    le.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD));
+                    if (le instanceof net.minecraft.world.entity.Mob m) m.setAggressive(true);
+                }
+                e.setNoGravity(true);
             });
         } else if (type == 5) {
             a.win = mc.level.random.nextInt(2);
@@ -347,6 +358,65 @@ public final class Kills {
                         cleanup(mc, a);
                         return true;
                     }
+                }
+            }
+            case 6 -> { // samurai: golpe pelas costas, o corpo sangra e morre ajoelhado
+                Entity sm = a.prop;
+                if (sm == null) return true;
+                double bx = a.bx, bz = a.bz;
+                ParticleOptions blood = new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, net.minecraft.world.level.block.Blocks.REDSTONE_BLOCK.defaultBlockState());
+                float toV = (float) Math.toDegrees(Math.atan2(bx, -bz));
+                if (v != null && !v.isRemoved() && t < 44) {
+                    if (v instanceof LivingEntity le) le.deathTime = 0;
+                    v.setPose(net.minecraft.world.entity.Pose.CROUCHING);
+                    v.setDeltaMovement(0, 0, 0);
+                    v.setPos(a.x, a.y - (t > 6 ? Math.min(.25, (t - 6) * .02) : 0), a.z);
+                }
+                if (t <= 6) {
+                    double u = t / 6.0, d = 8 - 6.7 * u;
+                    sm.setPos(a.x + bx * d, a.y, a.z + bz * d);
+                    face(sm, toV, 0f);
+                    part(mc, ParticleTypes.CLOUD, sm.getX(), sm.getY() + .1, sm.getZ(), 0, .02, 0);
+                } else if (t >= 16) {
+                    double d = 1.3 + (t - 16) * .05;
+                    sm.setPos(a.x + bx * d, a.y, a.z + bz * d);
+                    face(sm, toV + 180f, 0f);
+                } else {
+                    sm.setPos(a.x + bx * 1.3, a.y, a.z + bz * 1.3);
+                }
+                sm.setDeltaMovement(0, 0, 0);
+                if (t == 6 || t == 14) {
+                    if (sm instanceof LivingEntity le) le.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                }
+                if (t == 6) {
+                    snd(mc, a, SoundEvents.PLAYER_ATTACK_SWEEP, a.x, a.y + 1, a.z, 1.6f, .8f);
+                    snd(mc, a, SoundEvents.PLAYER_ATTACK_CRIT, a.x, a.y + 1, a.z, 1.4f, .7f);
+                    part(mc, ParticleTypes.SWEEP_ATTACK, a.x + bx * .6, a.y + 1.2, a.z + bz * .6, 0, 0, 0);
+                    burst(mc, blood, a.x + bx * .3, a.y + 1.1, a.z + bz * .3, 60, 1.0);
+                    burst(mc, ParticleTypes.DAMAGE_INDICATOR, a.x, a.y + 1.2, a.z, 12, .5);
+                    burst(mc, ParticleTypes.CRIT, a.x, a.y + 1.2, a.z, 20, .8);
+                }
+                if (t == 14) part(mc, ParticleTypes.SWEEP_ATTACK, a.x + bx * 1.6, a.y + 1.2, a.z + bz * 1.6, 0, 0, 0);
+                if (t > 6 && t < 44) {
+                    int n = Math.max(1, 7 - (t - 6) / 6);
+                    for (int i = 0; i < n; i++) {
+                        part(mc, blood, a.x + bx * .3 + (mc.level.random.nextDouble() - .5) * .3, a.y + .7 + mc.level.random.nextDouble() * .6,
+                                a.z + bz * .3 + (mc.level.random.nextDouble() - .5) * .3, bx * .1 + (mc.level.random.nextDouble() - .5) * .08, .08 + mc.level.random.nextDouble() * .1, bz * .1 + (mc.level.random.nextDouble() - .5) * .08);
+                    }
+                    if (t % 2 == 0) {
+                        part(mc, blood, a.x + (mc.level.random.nextDouble() - .5) * (.6 + (t - 6) * .03), a.y + .1, a.z + (mc.level.random.nextDouble() - .5) * (.6 + (t - 6) * .03), 0, .02, 0);
+                    }
+                }
+                if (t == 44) {
+                    snd(mc, a, SoundEvents.PLAYER_DEATH, a.x, a.y, a.z, 1f, .8f);
+                    burst(mc, ParticleTypes.SMOKE, a.x, a.y + .6, a.z, 25, .3);
+                    burst(mc, blood, a.x, a.y + .6, a.z, 30, .6);
+                    if (v != null && !v.isRemoved()) Compat.remove(mc.level, v);
+                }
+                if (t >= 52) {
+                    burst(mc, ParticleTypes.POOF, sm.getX(), sm.getY() + 1, sm.getZ(), 15, .3);
+                    Compat.remove(mc.level, sm);
+                    return true;
                 }
             }
             default -> { // alma subindo
