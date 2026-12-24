@@ -132,7 +132,7 @@ public final class Util {
         }
     }
 
-    public static final String[] BOX_TABS = {"Alvo", "Anel", "Inventário", "Clima e hora"};
+    public static final String[] BOX_TABS = {"Alvo", "Anel", "Inventário", "Clima e hora", "Abates"};
     public static final Opt[][] BOX = {
             {new Opt("alvo", "HUD do alvo", null, 0),
                     new Opt("alvoPos", "Posição", new String[]{"Acima da mira", "Abaixo da mira", "Topo da tela"}, 0),
@@ -148,7 +148,13 @@ public final class Util {
                     new Opt("invHot", "Mostrar a hotbar junto", null, 0)},
             {new Opt("clima", "Clima limpo (só no seu jogo)", null, 0),
                     new Opt("hora", "Hora fixa (só no seu jogo)", null, 0),
-                    new Opt("horaVal", "Hora", new String[]{"Amanhecer", "Meio-dia", "Pôr do sol", "Noite", "Madrugada"}, 1)}
+                    new Opt("horaVal", "Hora", new String[]{"Amanhecer", "Meio-dia", "Pôr do sol", "Noite", "Madrugada"}, 1)},
+            {new Opt("kill", "Animação de abate (só no seu jogo)", null, 1),
+                    new Opt("killAnim", "Animação", new String[]{"Sumir no ar", "Tubarão", "Atropelado", "Raio", "Alma subindo", "Aleatória"}, 5),
+                    new Opt("killWho", "Contra quem", new String[]{"Só jogadores", "Jogadores e mobs"}, 0),
+                    new Opt("killTxt", "Texto ABATE na tela", null, 1),
+                    new Opt("killSom", "Sons da animação", null, 1),
+                    new Opt("killTest", "Testar agora (boneco falso)", new String[]{"Toque aqui"}, 0)}
     };
     private static final int[] HORAS = {0, 6000, 12000, 18000, 22500};
 
@@ -171,6 +177,10 @@ public final class Util {
     }
 
     public void bstep(Opt o, int d) {
+        if (o.id.equals("killTest")) {
+            Kills.I.test();
+            return;
+        }
         if (o.ch == null) box.put(o.id, bo(o.id) ? 0 : 1);
         else box.put(o.id, Math.floorMod(b(o.id) + d, o.ch.length));
         save();
@@ -414,6 +424,10 @@ public final class Util {
             return;
         }
         boolean free = mc.screen == null;
+        try {
+            Kills.I.tick(mc);
+        } catch (Throwable ignored) {
+        }
 
         // velocidade
         if (havePrev) {

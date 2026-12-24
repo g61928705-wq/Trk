@@ -52,4 +52,23 @@ public final class Compat {
     public static void popScale(GuiGraphics g) {
         g.pose().popPose();
     }
+
+    private static int fakeId = 0x40000000;
+
+    /** Poe uma entidade so no seu jogo (visual, o servidor nao sabe). */
+    public static net.minecraft.world.entity.Entity spawn(net.minecraft.client.multiplayer.ClientLevel l, net.minecraft.world.entity.EntityType<?> t,
+                                                          double x, double y, double z, java.util.function.Consumer<net.minecraft.world.entity.Entity> init) {
+        net.minecraft.world.entity.Entity e = t.create(l);
+        if (e == null) return null;
+        e.setPos(x, y, z);
+        init.accept(e);
+        int id = fakeId++;
+        e.setId(id);
+        l.addEntity(e);
+        return e;
+    }
+
+    public static void remove(net.minecraft.client.multiplayer.ClientLevel l, net.minecraft.world.entity.Entity e) {
+        l.removeEntity(e.getId(), net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+    }
 }
