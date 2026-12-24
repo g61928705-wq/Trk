@@ -286,7 +286,7 @@ public final class Kills {
                 if (an == null || de == null) return true;
                 double cx = a.x, cy = a.y + 2.2, cz = a.z;
                 if (t == 0) {
-                    snd(mc, a, SoundEvents.AMETHYST_BLOCK_RESONATE, cx, cy, cz, 1.5f, 1.2f);
+                    snd(mc, a, SoundEvents.AMETHYST_BLOCK_CHIME, cx, cy, cz, 1.5f, 1.2f);
                     snd(mc, a, SoundEvents.BLAZE_SHOOT, cx, cy, cz, 1.2f, .6f);
                 }
                 if (t < 40) {
