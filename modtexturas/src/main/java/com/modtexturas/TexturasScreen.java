@@ -402,14 +402,33 @@ public class TexturasScreen extends Screen {
     // ---------------------------------------------------------------- Box PvP
     private int boxTab = 0;
 
+    private int boxTabRows() {
+        return Util.BOX_TABS.length * 62 > mainW - 20 ? 2 : 1;
+    }
+
     private int boxTabW() {
-        return Math.min(78, (mainW - 20) / Util.BOX_TABS.length);
+        int per = (Util.BOX_TABS.length + boxTabRows() - 1) / boxTabRows();
+        return Math.min(78, (mainW - 20) / per);
+    }
+
+    private int boxTabX(int i) {
+        int per = (Util.BOX_TABS.length + boxTabRows() - 1) / boxTabRows();
+        return mainX + 10 + (i % per) * boxTabW();
+    }
+
+    private int boxTabY(int i) {
+        int per = (Util.BOX_TABS.length + boxTabRows() - 1) / boxTabRows();
+        return y0 + 28 + (i / per) * 16;
+    }
+
+    private int boxOptY() {
+        return y0 + 50 + (boxTabRows() - 1) * 16;
     }
 
     private void initBox() {
         for (int i = 0; i < Util.BOX_TABS.length; i++) {
             final int ti = i;
-            ghost(mainX + 10 + i * boxTabW(), y0 + 28, boxTabW() - 4, 14, () -> {
+            ghost(boxTabX(i), boxTabY(i), boxTabW() - 4, 14, () -> {
                 boxTab = ti;
                 listAt = System.currentTimeMillis();
                 rebuild();
@@ -419,7 +438,7 @@ public class TexturasScreen extends Screen {
         int cw = mainW - 20;
         for (int i = 0; i < opts.length; i++) {
             final Util.Opt o = opts[i];
-            int cy = y0 + 50 + i * 22;
+            int cy = boxOptY() + i * 22;
             if (o.ch != null) {
                 ghost(mainX + 10 + cw - 128, cy + 3, 14, 14, () -> U.bstep(o, -1));
                 ghost(mainX + 10 + cw - 18, cy + 3, 14, 14, () -> U.bstep(o, 1));
@@ -434,14 +453,14 @@ public class TexturasScreen extends Screen {
         if (font.width(sub) < mainW - 90) g.drawString(font, sub, x0 + pw - 10 - font.width(sub), y0 + 10, DIM);
         int tw = boxTabW();
         for (int i = 0; i < Util.BOX_TABS.length; i++) {
-            boolean hv = inside(mx, my, mainX + 10 + i * tw, y0 + 28, tw - 4, 14);
-            button(g, mainX + 10 + i * tw, y0 + 28, tw - 4, 14, fit(Util.BOX_TABS[i], tw - 10), hv, boxTab == i, true, false);
+            boolean hv = inside(mx, my, boxTabX(i), boxTabY(i), tw - 4, 14);
+            button(g, boxTabX(i), boxTabY(i), tw - 4, 14, fit(Util.BOX_TABS[i], tw - 10), hv, boxTab == i, true, false);
         }
         Util.Opt[] opts = Util.BOX[boxTab];
         int cw = mainW - 20;
         for (int i = 0; i < opts.length; i++) {
             Util.Opt o = opts[i];
-            int cx = mainX + 10, cy = y0 + 50 + i * 22;
+            int cx = mainX + 10, cy = boxOptY() + i * 22;
             float prog = Math.max(0f, Math.min(1f, (System.currentTimeMillis() - listAt - i * 30L) / 220f));
             float ease = prog * (2 - prog);
             if (ease < 0.02f) continue;
@@ -471,7 +490,7 @@ public class TexturasScreen extends Screen {
         }
         net.minecraft.client.Minecraft mcl = net.minecraft.client.Minecraft.getInstance();
         if (boxTab == 0 && mcl.player != null) {
-            int py = y0 + 50 + opts.length * 22 + 6;
+            int py = boxOptY() + opts.length * 22 + 6;
             if (py + 42 < by - 4) {
                 g.drawString(font, "Prévia:", mainX + 10, py + 14, DIM);
                 U.drawTarget(g, mcl, mcl.player, mainX + 56, py);
