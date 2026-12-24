@@ -150,7 +150,7 @@ public final class Util {
                     new Opt("hora", "Hora fixa (só no seu jogo)", null, 0),
                     new Opt("horaVal", "Hora", new String[]{"Amanhecer", "Meio-dia", "Pôr do sol", "Noite", "Madrugada"}, 1)},
             {new Opt("kill", "Animação de abate (só no seu jogo)", null, 1),
-                    new Opt("killAnim", "Animação", new String[]{"Sumir no ar", "Tubarão", "Atropelado", "Raio", "Alma subindo", "Anjo e demônio", "Samurai", "Aleatória"}, 7),
+                    new Opt("killAnim", "Animação", new String[]{"Sumir no ar", "Tubarão", "Atropelado", "Raio", "Alma subindo", "Anjo e demônio", "Samurai", "Kamehameha", "Naruto: tronco", "Super Saiyajin", "Chidori", "One Punch", "Death Note", "Bigorna", "Estrelinhas", "TNT cartoon", "Buraco no chão", "Balão", "Creeper", "Warden", "Enderman", "Herobrine", "Jumpscare", "Dark Souls", "Mario", "Fortnite", "Fatality", "Among Us", "Headshot", "Pokébola", "Thanos", "Sub-Zero", "Meteoro", "Buraco negro", "Aleatória"}, 34),
                     new Opt("killWho", "Contra quem", new String[]{"Só jogadores", "Jogadores e mobs"}, 0),
                     new Opt("killTxt", "Texto ABATE na tela", null, 1),
                     new Opt("killSom", "Sons da animação", null, 1),
