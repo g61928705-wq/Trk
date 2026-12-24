@@ -6,12 +6,20 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiComponent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
-import org.joml.Vector4f;
 
 /** Faz o desenho da 1.20 funcionar na 1.19.4 (la nao existe GuiGraphics). */
 public final class GuiGraphics {
+    private static final class GC extends GuiComponent {
+        static final GC I = new GC();
+
+        void grad(PoseStack ps, int x1, int y1, int x2, int y2, int c1, int c2) {
+            fillGradient(ps, x1, y1, x2, y2, c1, c2);
+        }
+    }
+
     public final PoseStack ps;
 
     public GuiGraphics(PoseStack ps) {
@@ -35,7 +43,7 @@ public final class GuiGraphics {
     }
 
     public void fillGradient(int x1, int y1, int x2, int y2, int c1, int c2) {
-        GuiComponent.fillGradient(ps, x1, y1, x2, y2, c1, c2);
+        GC.I.grad(ps, x1, y1, x2, y2, c1, c2);
     }
 
     public int drawString(Font f, String s, int x, int y, int color) {
@@ -54,6 +62,10 @@ public final class GuiGraphics {
         return shadow ? f.drawShadow(ps, s, (float) x, (float) y, color) : f.draw(ps, s, (float) x, (float) y, color);
     }
 
+    public int drawString(Font f, FormattedCharSequence s, int x, int y, int color) {
+        return f.drawShadow(ps, s, (float) x, (float) y, color);
+    }
+
     public void blit(ResourceLocation id, int x, int y, int w, int h, float u, float v, int rw, int rh, int tw, int th) {
         RenderSystem.setShaderTexture(0, id);
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
@@ -63,13 +75,11 @@ public final class GuiGraphics {
 
     /** Item na tela (nesta versao o tamanho da escala nao muda o item, so o lugar). */
     public void renderItem(ItemStack st, int x, int y) {
-        Vector4f p = new Vector4f(x, y, 0f, 1f).mul(ps.last().pose());
-        Minecraft.getInstance().getItemRenderer().renderGuiItem(st, Math.round(p.x()), Math.round(p.y()));
+        Minecraft.getInstance().getItemRenderer().renderGuiItem(ps, st, x, y);
     }
 
     public void renderItemDecorations(Font f, ItemStack st, int x, int y) {
-        Vector4f p = new Vector4f(x, y, 0f, 1f).mul(ps.last().pose());
-        Minecraft.getInstance().getItemRenderer().renderGuiItemDecorations(f, st, Math.round(p.x()), Math.round(p.y()));
+        Minecraft.getInstance().getItemRenderer().renderGuiItemDecorations(ps, f, st, x, y);
     }
 
     public void enableScissor(int x1, int y1, int x2, int y2) {
