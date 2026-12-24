@@ -29,7 +29,8 @@ public final class Kills {
         int type, t;
         double x, y, z, dx, dz;
         float yaw;
-        Entity victim, prop;
+        Entity victim, prop, prop2;
+        int win;
         boolean sound;
         boolean fakeVictim;
     }
@@ -98,7 +99,7 @@ public final class Kills {
     private void trigger(Minecraft mc, LivingEntity v, int forced, boolean fake) {
         Util U = Util.I;
         int type = forced >= 0 ? forced : U.b("killAnim");
-        if (type > 4) type = mc.level.random.nextInt(5);
+        if (type > 5) type = mc.level.random.nextInt(6);
         streak = now - lastKill < 200 ? streak + 1 : 1;
         lastKill = now;
         if (U.bo("killTxt")) {
@@ -125,6 +126,11 @@ public final class Kills {
             Compat.spawn(mc.level, EntityType.LIGHTNING_BOLT, a.x, a.y, a.z, e -> {
                 if (e instanceof net.minecraft.world.entity.LightningBolt lb) lb.setVisualOnly(true);
             });
+        } else if (type == 5) {
+            a.win = mc.level.random.nextInt(2);
+            a.prop = Compat.spawn(mc.level, EntityType.ALLAY, a.x + 2.6, a.y + 2.4, a.z, e -> e.setNoGravity(true));
+            a.prop2 = Compat.spawn(mc.level, EntityType.VEX, a.x - 2.6, a.y + 2.4, a.z, e -> e.setNoGravity(true));
+            v.setNoGravity(true);
         } else if (type == 0 && a.victim != null) {
             a.victim.setNoGravity(true);
         }
@@ -134,6 +140,7 @@ public final class Kills {
     private void cleanup(Minecraft mc, Anim a) {
         if (mc.level == null) return;
         if (a.prop != null && !a.prop.isRemoved()) Compat.remove(mc.level, a.prop);
+        if (a.prop2 != null && !a.prop2.isRemoved()) Compat.remove(mc.level, a.prop2);
         if (a.victim != null && !a.victim.isRemoved() && (a.fakeVictim || a.type != 99)) Compat.remove(mc.level, a.victim);
     }
 
@@ -272,6 +279,74 @@ public final class Kills {
                     burst(mc, ParticleTypes.SMOKE, vx, vy + 1, vz, 25, .4);
                     if (v != null && !v.isRemoved()) Compat.remove(mc.level, v);
                     return true;
+                }
+            }
+            case 5 -> { // anjo e demonio brigando pelo corpo
+                Entity an = a.prop, de = a.prop2;
+                if (an == null || de == null) return true;
+                double cx = a.x, cy = a.y + 2.2, cz = a.z;
+                if (t == 0) {
+                    snd(mc, a, SoundEvents.AMETHYST_BLOCK_RESONATE, cx, cy, cz, 1.5f, 1.2f);
+                    snd(mc, a, SoundEvents.BLAZE_SHOOT, cx, cy, cz, 1.2f, .6f);
+                }
+                if (t < 40) {
+                    double th = t * .32, r = 2.4 - .9 * (.5 + .5 * Math.sin(t * .5));
+                    double ax = cx + Math.cos(th) * r, az = cz + Math.sin(th) * r, dx2 = cx - Math.cos(th) * r, dz2 = cz - Math.sin(th) * r;
+                    double ay = cy + Math.sin(t * .4) * .5, dy = cy - Math.sin(t * .4) * .5;
+                    an.setPos(ax, ay, az);
+                    de.setPos(dx2, dy, dz2);
+                    face(an, (float) Math.toDegrees(Math.atan2(-(cx - ax), cz - az)), 0f);
+                    face(de, (float) Math.toDegrees(Math.atan2(-(cx - dx2), cz - dz2)), 0f);
+                    an.setDeltaMovement(0, 0, 0);
+                    de.setDeltaMovement(0, 0, 0);
+                    part(mc, ParticleTypes.END_ROD, ax, ay + .3, az, 0, .02, 0);
+                    part(mc, ParticleTypes.FLAME, dx2, dy + .3, dz2, 0, .02, 0);
+                    part(mc, ParticleTypes.SMOKE, dx2, dy + .4, dz2, 0, .03, 0);
+                    if (v != null && !v.isRemoved()) {
+                        v.setPos(a.x, a.y + .6 + Math.min(1.2, t * .04), a.z);
+                        v.setDeltaMovement(0, 0, 0);
+                    }
+                    if (r < 1.7 && t % 3 == 0) {
+                        burst(mc, ParticleTypes.ENCHANTED_HIT, cx, cy, cz, 10, .8);
+                        burst(mc, ParticleTypes.CRIT, cx, cy, cz, 6, .8);
+                        if (t % 6 == 0) snd(mc, a, SoundEvents.SHIELD_BLOCK, cx, cy, cz, 1.2f, .8f + mc.level.random.nextFloat() * .5f);
+                    }
+                } else {
+                    double u = Math.min(1.0, (t - 40) / 18.0);
+                    if (t == 40) {
+                        mc.gui.setOverlayMessage(Component.literal(a.win == 0 ? "O ANJO venceu!" : "O DEMÔNIO venceu!").withStyle(a.win == 0 ? ChatFormatting.AQUA : ChatFormatting.DARK_RED, ChatFormatting.BOLD), false);
+                    }
+                    Entity winE = a.win == 0 ? an : de, loseE = a.win == 0 ? de : an;
+                    double vyy = a.win == 0 ? a.y + 1.8 + u * 5 : a.y + 1.8 - u * 3.6;
+                    if (v != null && !v.isRemoved()) {
+                        v.setPos(a.x, vyy, a.z);
+                        v.setDeltaMovement(0, 0, 0);
+                    }
+                    winE.setPos(a.x, vyy + 1.4, a.z);
+                    loseE.setPos(a.x + a.dx * (2 + u * 6), cy + u * 4, a.z + a.dz * (2 + u * 6));
+                    winE.setDeltaMovement(0, 0, 0);
+                    loseE.setDeltaMovement(0, 0, 0);
+                    if (a.win == 0) {
+                        burst(mc, ParticleTypes.END_ROD, a.x, vyy + .8, a.z, 3, .2);
+                        part(mc, ParticleTypes.HAPPY_VILLAGER, a.x, vyy + 1, a.z, 0, .05, 0);
+                        part(mc, ParticleTypes.SMOKE, loseE.getX(), loseE.getY() + .4, loseE.getZ(), 0, .05, 0);
+                    } else {
+                        burst(mc, ParticleTypes.FLAME, a.x, vyy + .8, a.z, 3, .3);
+                        part(mc, ParticleTypes.SOUL_FIRE_FLAME, a.x, vyy + 1, a.z, 0, .05, 0);
+                        part(mc, ParticleTypes.END_ROD, loseE.getX(), loseE.getY() + .4, loseE.getZ(), 0, .05, 0);
+                    }
+                    if (t >= 58) {
+                        if (a.win == 0) {
+                            burst(mc, ParticleTypes.END_ROD, a.x, vyy + 1, a.z, 40, .6);
+                            snd(mc, a, SoundEvents.PLAYER_LEVELUP, a.x, vyy, a.z, 1.2f, 1f);
+                        } else {
+                            burst(mc, ParticleTypes.FLAME, a.x, vyy + 1, a.z, 40, .6);
+                            burst(mc, ParticleTypes.LARGE_SMOKE, a.x, vyy + 1, a.z, 20, .4);
+                            snd(mc, a, SoundEvents.GHAST_SHOOT, a.x, vyy, a.z, 1.2f, .5f);
+                        }
+                        cleanup(mc, a);
+                        return true;
+                    }
                 }
             }
             default -> { // alma subindo
