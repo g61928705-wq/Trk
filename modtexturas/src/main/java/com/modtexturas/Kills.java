@@ -147,8 +147,13 @@ public final class Kills {
         }
     }
 
-    private void snd(Minecraft mc, Anim a, SoundEvent s, double x, double y, double z, float vol, float pitch) {
-        if (a.sound) mc.level.playLocalSound(x, y, z, s, SoundSource.PLAYERS, vol, pitch, false);
+    private static SoundEvent ev(Object o) {
+        if (o instanceof SoundEvent s) return s;
+        return (SoundEvent) ((net.minecraft.core.Holder<?>) o).value();
+    }
+
+    private void snd(Minecraft mc, Anim a, Object s, double x, double y, double z, float vol, float pitch) {
+        if (a.sound) mc.level.playLocalSound(x, y, z, ev(s), SoundSource.PLAYERS, vol, pitch, false);
     }
 
     private void face(Entity e, float yaw, float pitch) {
@@ -230,7 +235,7 @@ public final class Kills {
                     c.setPos(px, a.y, pz);
                     face(c, a.yaw + 90f, 0f);
                     c.setDeltaMovement(0, 0, 0);
-                    if (t % 3 == 0) snd(mc, a, SoundEvents.NOTE_BLOCK_BIT.value(), px, a.y, pz, 1.4f, .5f);
+                    if (t % 3 == 0) snd(mc, a, SoundEvents.NOTE_BLOCK_BIT, px, a.y, pz, 1.4f, .5f);
                     part(mc, ParticleTypes.CLOUD, px, a.y + .2, pz, 0, .02, 0);
                 } else {
                     double k = t - 11;
@@ -241,7 +246,7 @@ public final class Kills {
                 }
                 if (t == 11) {
                     snd(mc, a, SoundEvents.PLAYER_ATTACK_KNOCKBACK, vx, vy, vz, 1.5f, .7f);
-                    snd(mc, a, SoundEvents.GENERIC_EXPLODE.value(), vx, vy, vz, .7f, 1.5f);
+                    snd(mc, a, SoundEvents.GENERIC_EXPLODE, vx, vy, vz, .7f, 1.5f);
                     burst(mc, ParticleTypes.EXPLOSION, vx, vy + 1, vz, 3, .3);
                     burst(mc, ParticleTypes.CRIT, vx, vy + 1, vz, 25, .8);
                 }

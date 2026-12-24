@@ -67,7 +67,7 @@ public final class Compat {
         init.accept(e);
         int id = fakeId++;
         e.setId(id);
-        l.addEntity(id, e);
+        l.putNonPlayerEntity(id, e);
         return e;
     }
 
