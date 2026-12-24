@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "com.modtexturas.mixin",
   "compatibilityLevel": "JAVA_17",
-  "client": ["HandMixin"],
+  "client": ["HandMixin", "EmoteMixin"],
   "injectors": {"defaultRequire": 0}
 }
