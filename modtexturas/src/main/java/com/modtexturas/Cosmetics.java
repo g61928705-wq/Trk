@@ -133,7 +133,7 @@ public final class Cosmetics {
                             case 1 -> pt = ParticleTypes.END_ROD;
                             case 2 -> pt = i == 0 ? ParticleTypes.FLAME : ParticleTypes.SQUID_INK;
                             case 3 -> pt = i == 0 ? ParticleTypes.HEART : ParticleTypes.WITCH;
-                            default -> pt = i == 0 ? ParticleTypes.DRAGON_BREATH : ParticleTypes.SOUL_FIRE_FLAME;
+                            default -> pt = i == 0 ? ParticleTypes.WITCH : ParticleTypes.SOUL_FIRE_FLAME;
                         }
                         mc.level.addParticle(pt, x, sy + up - .2, z, 0, 0, 0);
                     }
@@ -142,7 +142,7 @@ public final class Cosmetics {
         }
 
         // ---- rastro
-        if (trail > 0 && moving && p.onGround()) {
+        if (trail > 0 && moving && p.fallDistance < 0.1f) {
             ParticleOptions pt = switch (trail) {
                 case 1 -> ParticleTypes.FLAME;
                 case 2 -> ParticleTypes.HEART;
