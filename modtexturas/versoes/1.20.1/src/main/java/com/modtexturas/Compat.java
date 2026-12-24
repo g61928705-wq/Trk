@@ -71,4 +71,21 @@ public final class Compat {
     public static void remove(net.minecraft.client.multiplayer.ClientLevel l, net.minecraft.world.entity.Entity e) {
         l.removeEntity(e.getId(), net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
     }
+
+    /** Copia a pose do corpo pras camadas (manga, calca, jaqueta, chapeu). */
+    @SuppressWarnings({"rawtypes"})
+    public static void overlay(net.minecraft.client.model.HumanoidModel hm) {
+        if (!(hm instanceof net.minecraft.client.model.PlayerModel)) return;
+        net.minecraft.client.model.PlayerModel m = (net.minecraft.client.model.PlayerModel) hm;
+        hm.hat.copyFrom(hm.head);
+        m.jacket.copyFrom(hm.body);
+        if (!hm.leftArm.hasChild("left_sleeve")) {
+            m.leftSleeve.copyFrom(hm.leftArm);
+            m.rightSleeve.copyFrom(hm.rightArm);
+        }
+        if (!hm.leftLeg.hasChild("left_pants")) {
+            m.leftPants.copyFrom(hm.leftLeg);
+            m.rightPants.copyFrom(hm.rightLeg);
+        }
+    }
 }

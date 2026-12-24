@@ -3,7 +3,6 @@ package com.modtexturas;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 
 /**
@@ -80,13 +79,12 @@ public final class Emotes {
         if (cur < 0) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.getCameraType().isFirstPerson()) return;
-        if (!(model instanceof PlayerModel)) return;
-        PlayerModel m = (PlayerModel) model;
+        if (!(model instanceof HumanoidModel)) return;
+        HumanoidModel hm = (HumanoidModel) model;
         float s = (System.nanoTime() - start) / 1e9f;
         float k = Math.min(1f, s * 5f);
         float[] p = new float[16];
         pose(cur, s, p);
-        HumanoidModel hm = m;
         set(hm.head, p[0], p[1], p[2], k);
         set(hm.body, p[4], p[3], 0f, k);
         set(hm.rightArm, p[5], p[6], p[7], k);
@@ -100,16 +98,7 @@ public final class Emotes {
         hm.leftArm.y -= dy;
         hm.rightLeg.y -= dy;
         hm.leftLeg.y -= dy;
-        hm.hat.copyFrom(hm.head);
-        m.jacket.copyFrom(hm.body);
-        if (!hm.leftArm.hasChild("left_sleeve")) {
-            m.leftSleeve.copyFrom(hm.leftArm);
-            m.rightSleeve.copyFrom(hm.rightArm);
-        }
-        if (!hm.leftLeg.hasChild("left_pants")) {
-            m.leftPants.copyFrom(hm.leftLeg);
-            m.rightPants.copyFrom(hm.rightLeg);
-        }
+        Compat.overlay(hm);
     }
 
     private static float sn(double v) {

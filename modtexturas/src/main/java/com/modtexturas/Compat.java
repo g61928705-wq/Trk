@@ -72,4 +72,9 @@ public final class Compat {
     public static void remove(net.minecraft.client.multiplayer.ClientLevel l, net.minecraft.world.entity.Entity e) {
         l.removeEntity(e.getId(), net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
     }
+
+    /** Copia a pose do corpo pras camadas (nas versoes novas ja acompanham as partes). */
+    @SuppressWarnings({"rawtypes"})
+    public static void overlay(net.minecraft.client.model.HumanoidModel hm) {
+    }
 }
