@@ -49,6 +49,14 @@ public final class Compat {
         g.pose().scale(s, s, 1f);
     }
 
+    /** Muda o tamanho de tudo que for desenhado dali pra frente, a partir do centro (cx, cy). */
+    public static void pushAbout(GuiGraphics g, float cx, float cy, float s) {
+        g.pose().pushPose();
+        g.pose().translate(cx, cy, 0f);
+        g.pose().scale(s, s, 1f);
+        g.pose().translate(-cx, -cy, 0f);
+    }
+
     public static void popScale(GuiGraphics g) {
         g.pose().popPose();
     }

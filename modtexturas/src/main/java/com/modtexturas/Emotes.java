@@ -24,6 +24,10 @@ public final class Emotes {
     private long start;
     private CameraType oldCam;
 
+    public int current() {
+        return cur;
+    }
+
     public boolean active() {
         return cur >= 0;
     }

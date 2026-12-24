@@ -6,6 +6,8 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
+import org.lwjgl.glfw.GLFW;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -121,6 +123,9 @@ public class TexturasScreen extends Screen {
     }
 
     private final float[] sideHov = new float[16];
+    private float selY = -1, selV = 0;
+    private boolean prevDown = false;
+    private final List<long[]> ripples = new ArrayList<>();
     private final float[] tileHov = new float[64];
 
     private static void ring(GuiGraphics g, int x, int y, int x2, int y2, int c) {
@@ -890,6 +895,19 @@ public class TexturasScreen extends Screen {
         lastFrame = nowMs;
 
         float pulse = (float) (0.5 + 0.5 * Math.sin(nowMs / 900.0));
+        float age = (nowMs - openAt) / 1000f;
+        boolean springing = age < 0.8f;
+        if (springing) {
+            float sp = 1f - (float) (Math.exp(-7.0 * age) * Math.cos(15.0 * age));
+            Compat.pushAbout(g, x0 + pw / 2f, y0 + ph / 2f, 0.86f + 0.14f * sp);
+        }
+        long win = GLFW.glfwGetCurrentContext();
+        boolean down = win != 0 && GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+        if (down && !prevDown && inside(mx, my, x0, y0, pw, ph)) {
+            ripples.add(new long[]{mx, my, nowMs});
+            if (ripples.size() > 6) ripples.remove(0);
+        }
+        prevDown = down;
         g.fill(x0 - 6, y0 - 6, x0 + pw + 6, y0 + ph + 6, 0x20000000);
         g.fill(x0 - 4, y0 - 4, x0 + pw + 4, y0 + ph + 4, 0x30000000);
         for (int i = 1; i <= 5; i++) {
@@ -899,10 +917,10 @@ public class TexturasScreen extends Screen {
         g.fill(x0, y0, x0 + pw, y0 + ph, 0xFF0A0A0A);
         if (V.bg >= 0) {
             double tz = nowMs / 7000.0;
-            float zoom = 1.0f + 0.07f * (float) (0.5 + 0.5 * Math.sin(tz));
+            float zoom = 1.06f + 0.07f * (float) (0.5 + 0.5 * Math.sin(tz));
             int bw = (int) (pw * zoom), bh = (int) (ph * zoom);
-            int bxo = x0 - (int) ((bw - pw) * (0.5 + 0.5 * Math.sin(tz * 0.7)));
-            int byo = y0 - (int) ((bh - ph) * (0.5 + 0.5 * Math.cos(tz * 0.6)));
+            int bxo = x0 - (int) ((bw - pw) * (0.5 + 0.5 * Math.sin(tz * 0.7))) + (int) ((x0 + pw / 2 - mx) * 0.03);
+            int byo = y0 - (int) ((bh - ph) * (0.5 + 0.5 * Math.cos(tz * 0.6))) + (int) ((y0 + ph / 2 - my) * 0.03);
             g.enableScissor(x0, y0, x0 + pw, y0 + ph);
             Compat.drawBg(g, V.bg, bxo, byo, bw, bh);
             g.disableScissor();
@@ -939,22 +957,34 @@ public class TexturasScreen extends Screen {
         g.fill(x0, y0 + 3, x0 + 1, y0 + ph, bc);
         g.fill(x0 + pw - 1, y0 + 3, x0 + pw, y0 + ph, bc);
         g.fill(x0, y0 + ph - 1, x0 + pw, y0 + ph, bc);
-        long dt = nowMs - openAt;
-        if (dt < 260) {
-            g.fill(x0 - 4, y0 - 4, x0 + pw + 4, y0 + ph + 4, ((int) (255 * (1 - dt / 260.0)) & 255) << 24);
+        g.enableScissor(x0, y0, x0 + pw, y0 + ph);
+        for (int i = ripples.size() - 1; i >= 0; i--) {
+            long[] rp = ripples.get(i);
+            float ra = (nowMs - rp[2]) / 480f;
+            if (ra >= 1f) {
+                ripples.remove(i);
+                continue;
+            }
+            float rr = 4 + 46 * (1 - (1 - ra) * (1 - ra));
+            int al = (int) (0x60 * (1 - ra));
+            for (int k = 0; k < 36; k++) {
+                double an = k * Math.PI / 18;
+                int px = (int) (rp[0] + Math.cos(an) * rr), py = (int) (rp[1] + Math.sin(an) * rr);
+                g.fill(px, py, px + 2, py + 2, withAlpha(0xFFFFFF, al));
+            }
+            g.fill((int) rp[0] - 1, (int) rp[1] - 1, (int) rp[0] + 1, (int) rp[1] + 1, withAlpha(green(), al));
+        }
+        g.disableScissor();
+        if (springing) Compat.popScale(g);
+        if (springing && age < 0.3f) {
+            g.fill(0, 0, width, height, ((int) (0x50 * (1 - age / 0.3f)) & 255) << 24);
         }
     }
 
     private void sideRow(GuiGraphics g, int idx, int x, int y, int w, int h, String label, String badge, boolean sel, boolean hov, boolean accentText) {
         sideHov[idx] += ((hov ? 1f : 0f) - sideHov[idx]) * Math.min(1f, frameDt * 14f);
         float hv = sideHov[idx];
-        if (sel) {
-            for (int k = 0; k < 14; k++) {
-                int sx = x + k * ((w) / 14);
-                g.fill(sx, y, Math.min(x + w, sx + (w / 14) + 1), y + h, withAlpha(green(), (int) (0x44 * (1 - k / 14f))));
-            }
-            g.fill(x, y + 1, x + 2, y + h - 1, green());
-        } else if (hv > 0.02f) {
+        if (!sel && hv > 0.02f) {
             rfill(g, x, y, x + w, y + h, withAlpha(0xFFFFFF, (int) (0x16 * hv)));
         }
         int off = (int) (hv * 3);
@@ -983,6 +1013,25 @@ public class TexturasScreen extends Screen {
         g.drawString(font, V.items.size() + " itens e sons", x0 + 10, y0 + 24, DIM);
         g.fillGradient(x0 + 10, y0 + 35, x0 + SIDE_W - 10, y0 + 36, withAlpha(green(), 0x90), 0x10FFFFFF);
 
+        int hy0 = y0 + 40 + Variantes.CATS.length * srow;
+        float tY, tH = srow - 2;
+        if (view <= 1) tY = y0 + 40 + cat * srow;
+        else if (view == 3) tY = hy0 + 1;
+        else if (view == 4) tY = hy0 + srow + 1;
+        else if (view == 5) tY = hy0 + 2 * srow + 1;
+        else {
+            tY = by - 24;
+            tH = 20;
+        }
+        if (selY < 0) selY = tY;
+        selV += ((tY - selY) * 300f - selV * 22f) * frameDt;
+        selY += selV * frameDt;
+        int sy0 = Math.round(selY), sh0 = Math.round(tH);
+        for (int k = 0; k < 14; k++) {
+            int sx = x0 + 4 + k * ((SIDE_W - 8) / 14);
+            g.fill(sx, sy0, Math.min(x0 + SIDE_W - 4, sx + ((SIDE_W - 8) / 14) + 1), sy0 + sh0, withAlpha(green(), (int) (0x44 * (1 - k / 14f))));
+        }
+        g.fill(x0 + 4, sy0 + 1, x0 + 6, sy0 + sh0 - 1, green());
         for (int i = 0; i < Variantes.CATS.length; i++) {
             int ry = y0 + 40 + i * srow;
             boolean sel = view <= 1 && cat == i;
@@ -1067,8 +1116,9 @@ public class TexturasScreen extends Screen {
             boolean hov = inside(mx, my, mainX + 6, ry, mainW - 12, ROW_H - 2);
             if (r < rowHov.length) rowHov[r] += ((hov ? 1f : 0f) - rowHov[r]) * Math.min(1f, frameDt * 14f);
             float hv = r < rowHov.length ? rowHov[r] : (hov ? 1f : 0f);
-            int rx = mainX + 6 + off;
-            int rx2 = x0 + pw - 6 + off;
+            int rx = mainX + 6 + off + (int) (hv * 2);
+            int rx2 = x0 + pw - 6 + off + (int) (hv * 2);
+            if (hv > 0.05f) g.fill(rx + 2, ry + ROW_H - 2, rx2 - 2, ry + ROW_H, withAlpha(0x000000, (int) (hv * 0x70 * ease)));
             g.fillGradient(rx + 1, ry, rx2 - 1, ry + ROW_H - 2, withAlpha(mix(0x1E1E1E, 0x3A3A3A, hv) & 0xFFFFFF, (int) (0xC8 * ease)),
                     withAlpha(mix(0x151515, 0x2A2A2A, hv) & 0xFFFFFF, (int) (0xC8 * ease)));
             g.fill(rx + 1, ry, rx2 - 1, ry + 1, withAlpha(0xFFFFFF, (int) ((0x14 + 0x14 * hv) * ease)));
