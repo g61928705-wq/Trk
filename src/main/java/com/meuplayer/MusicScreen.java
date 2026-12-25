@@ -874,6 +874,8 @@ public class MusicScreen extends Screen {
         addRenderableWidget(Button.builder(Component.empty(), b -> r.run()).bounds(x, y, w, h).build());
     }
 
+    private static final java.text.Collator COLLATOR = java.text.Collator.getInstance(new java.util.Locale("pt", "BR"));
+
     private List<Path> currentSongs() {
         List<Path> base;
         if (selName == null) {
@@ -902,7 +904,7 @@ public class MusicScreen extends Screen {
         }
         int so = Config.INSTANCE.sort;
         if (so == 0 || so == 1 || selName == null) {
-            final java.text.Collator col = java.text.Collator.getInstance(new java.util.Locale("pt", "BR"));
+            final java.text.Collator col = COLLATOR;
             final boolean desc = so == 1;
             out.sort((a, b) -> {
                 int r = col.compare(a.getFileName().toString(), b.getFileName().toString());

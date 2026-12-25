@@ -66,6 +66,7 @@ public class Config {
     }
 
     public void setKey(int i, int code) {
+        GlobalKeys.invalidate();
         if (mkeys == null || mkeys.length != 11) mkeys = defaultKeys();
         for (int j = 0; j < mkeys.length; j++) if (j != i && mkeys[j] == code) mkeys[j] = mkeys[i]; // troca
         mkeys[i] = code;

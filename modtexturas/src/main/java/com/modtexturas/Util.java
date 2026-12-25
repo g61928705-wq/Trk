@@ -644,9 +644,11 @@ public final class Util {
         return target;
     }
 
+    private static final ParticleOptions[] RING_CORES = {ParticleTypes.END_ROD, ParticleTypes.FLAME, ParticleTypes.SOUL_FIRE_FLAME,
+            ParticleTypes.HAPPY_VILLAGER, ParticleTypes.ELECTRIC_SPARK, ParticleTypes.HEART, ParticleTypes.CHERRY_LEAVES};
+
     private void ring(Minecraft mc, LivingEntity t) {
-        ParticleOptions[] cores = {ParticleTypes.END_ROD, ParticleTypes.FLAME, ParticleTypes.SOUL_FIRE_FLAME,
-                ParticleTypes.HAPPY_VILLAGER, ParticleTypes.ELECTRIC_SPARK, ParticleTypes.HEART, ParticleTypes.CHERRY_LEAVES};
+        ParticleOptions[] cores = RING_CORES;
         ParticleOptions po = cores[Math.floorMod(b("anelCor"), cores.length)];
         int est = b("anelEst");
         long gt = mc.level.getGameTime();
@@ -711,7 +713,7 @@ public final class Util {
         // textos
         if (bo("alvoVida")) g.drawString(mc.font, "♥ " + (Math.round(hp * 10f) / 10f) + "/" + (int) max, x + 38, y + 26, 0xFFFF8080);
         if (bo("alvoDist") && me != null) {
-            String d = String.format("%.1f m", me.distanceTo(t));
+            String d = tenth(me.distanceTo(t)) + " m";
             g.drawString(mc.font, d, x + 152 - mc.font.width(d), y + 26, 0xFFB0E0FF);
         }
         // armadura
@@ -787,6 +789,25 @@ public final class Util {
         g.drawString(mc.font, text, x + 19, y + 4, color);
     }
 
+    private static final DateTimeFormatter CLOCK_FMT = DateTimeFormatter.ofPattern("HH:mm");
+    private long clockAt = -100000;
+    private String clockTxt = "";
+
+    /** Hora real "HH:mm", refeita so a cada segundo (antes era a cada quadro). */
+    private String clockText(long now) {
+        if (now - clockAt >= 1000) {
+            clockAt = now;
+            clockTxt = LocalTime.now().format(CLOCK_FMT);
+        }
+        return clockTxt;
+    }
+
+    /** Numero com uma casa decimal, sem String.format (que e lento e muda com o idioma). */
+    private static String tenth(float v) {
+        int r = Math.round(Math.abs(v) * 10f);
+        return (v < 0 && r != 0 ? "-" : "") + (r / 10) + "." + (r % 10);
+    }
+
     public void hud(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance();
         long now = System.currentTimeMillis();
@@ -832,7 +853,7 @@ public final class Util {
             int m = (int) ((t % 1000L) * 60 / 1000);
             add(lines, cols, ids, "hora", "Jogo " + two(h) + ":" + two(m), 0xFFFFE9A0);
         }
-        if (is("relogio")) add(lines, cols, ids, "relogio", "Hora " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")), 0xFFE2E2E2);
+        if (is("relogio")) add(lines, cols, ids, "relogio", "Hora " + clockText(now), 0xFFE2E2E2);
         if (is("ping")) {
             int lat = -1;
             try {
@@ -846,7 +867,7 @@ public final class Util {
             add(lines, cols, ids, "ping", lat < 0 ? "Ping --" : "Ping " + lat + " ms", lat < 0 ? 0xFFA8A8A8 : lat < 80 ? 0xFF55FF55 : lat < 200 ? 0xFFFFD34D : 0xFFFF5555);
         }
         if (is("cps")) add(lines, cols, ids, "cps", "CPS " + clickL.size() + " | " + clickR.size(), 0xFFFFFFFF);
-        if (is("vel")) add(lines, cols, ids, "vel", String.format("Vel %.1f b/s", speed), 0xFFFFFFFF);
+        if (is("vel")) add(lines, cols, ids, "vel", "Vel " + tenth((float) speed) + " b/s", 0xFFFFFFFF);
         if (is("vidafome")) {
             add(lines, cols, ids, "vidafome", "Vida " + (int) Math.ceil(p.getHealth()) + (p.getAbsorptionAmount() > 0 ? " +" + (int) Math.ceil(p.getAbsorptionAmount()) : "")
                     + " | Fome " + p.getFoodData().getFoodLevel(), 0xFFFF8080);

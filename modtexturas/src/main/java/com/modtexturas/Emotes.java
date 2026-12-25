@@ -20,6 +20,7 @@ public final class Emotes {
             "Reverência", "Giro", "Rebolar", "Quadradinho (funk)", "Passinho (funk)"
     };
 
+    private static final float[] POSE = new float[16];
     private int cur = -1;
     private long start;
     private CameraType oldCam;
@@ -87,7 +88,8 @@ public final class Emotes {
         HumanoidModel hm = (HumanoidModel) model;
         float s = (System.nanoTime() - start) / 1e9f;
         float k = Math.min(1f, s * 5f);
-        float[] p = new float[16];
+        float[] p = POSE;
+        java.util.Arrays.fill(p, 0f);
         pose(cur, s, p);
         set(hm.head, p[0], p[1], p[2], k);
         set(hm.body, p[4], p[3], 0f, k);

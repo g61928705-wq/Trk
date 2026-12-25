@@ -42,7 +42,7 @@ public class MusicPlayer {
     private boolean repeat = false;
     private float volume = 0.7f;
     private float lengthSec = 0f;
-    private int loadToken = 0;
+    private volatile int loadToken = 0;
     private String error = "";
 
     // ---------- pasta / lista ----------
@@ -136,6 +136,14 @@ public class MusicPlayer {
         play(Math.max(0, Math.min(idx, queue.size() - 1)));
     }
 
+    /** Uma unica thread decodifica as musicas, uma de cada vez (antes cada clique criava uma thread nova). */
+    private static final java.util.concurrent.ExecutorService DECODER = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "meuplayer-decode");
+        t.setDaemon(true);
+        t.setPriority(Thread.NORM_PRIORITY - 1);
+        return t;
+    });
+
     private void play(int qi) {
         if (qi < 0 || qi >= queue.size()) return;
         stopInternal();
@@ -146,9 +154,9 @@ public class MusicPlayer {
         error = "";
         final int token = ++loadToken;
         final Path path = currentPath;
-        Thread t = new Thread(() -> decode(path, token), "meuplayer-decode");
-        t.setDaemon(true);
-        t.start();
+        DECODER.execute(() -> {
+            if (token == loadToken) decode(path, token); // clique repetido em "proxima": pula o que ja ficou velho
+        });
     }
 
     public void togglePause() {
@@ -464,9 +472,16 @@ public class MusicPlayer {
         int frames = 0;
         String failure = null;
         try {
-            byte[] bytes = Files.readAllBytes(path);
-            file = MemoryUtil.memAlloc(bytes.length);
-            file.put(bytes).flip();
+            try (java.nio.channels.FileChannel ch = java.nio.channels.FileChannel.open(path)) {
+                long size = ch.size();
+                if (size <= 0 || size > Integer.MAX_VALUE) throw new IOException("Arquivo de tamanho invalido");
+                file = MemoryUtil.memAlloc((int) size);
+                while (file.hasRemaining()) {
+                    if (ch.read(file) < 0) break;
+                }
+                file.flip();
+            }
+            if (token != loadToken) throw new IOException("cancelado");
             try (MemoryStack stack = MemoryStack.stackPush()) {
                 IntBuffer err = stack.mallocInt(1);
                 long vorbis = STBVorbis.stb_vorbis_open_memory(file, err, null);

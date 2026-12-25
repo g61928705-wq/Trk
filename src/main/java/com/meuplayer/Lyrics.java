@@ -353,8 +353,7 @@ public final class Lyrics {
 
     // ---------------------------------------------------------------- linha atual
 
-    private int indexAt(long ms) {
-        List<Line> l = lines;
+    private int indexAt(List<Line> l, long ms) {
         int lo = 0, hi = l.size() - 1, ans = -1;
         while (lo <= hi) {
             int mid = (lo + hi) >>> 1;
@@ -377,9 +376,10 @@ public final class Lyrics {
     /** Linha atual, para mostrar no menu (ou null). */
     public String menuLine() {
         if (!Config.INSTANCE.lyricsMenu || status != Status.FOUND) return null;
-        int i = indexAt(nowMs());
+        List<Line> l = lines;
+        int i = indexAt(l, nowMs());
         if (i < 0) return null;
-        String t = lines.get(i).text;
+        String t = l.get(i).text;
         return t.isBlank() ? "♪" : t;
     }
 
@@ -391,6 +391,11 @@ public final class Lyrics {
 
     // ---------------------------------------------------------------- HUD
 
+    private List<Line> cacheList;
+    private int cacheIdx = -2, cacheMax = -1, cacheCw, cacheNw;
+    private String cacheCur = "", cacheNext = "";
+    private Component cacheCurC;
+
     private void hud(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance();
         if (!Config.INSTANCE.lyrics || status != Status.FOUND || mc.player == null || mc.options.hideGui) return;
@@ -398,7 +403,7 @@ public final class Lyrics {
         MusicPlayer p = MusicPlayer.INSTANCE;
         if (!p.isActive() || p.isPaused()) return;
         List<Line> l = lines;
-        int idx = indexAt(nowMs());
+        int idx = indexAt(l, nowMs());
         long now = System.currentTimeMillis();
         if (idx != lastIdx) {
             lastIdx = idx;
@@ -411,15 +416,24 @@ public final class Lyrics {
         if (cur.isBlank()) cur = "♪";
         int w = g.guiWidth(), h = g.guiHeight();
         int max = (int) (w * 0.8f);
-        cur = fit(mc, cur, max);
-        next = fit(mc, next, max);
+        if (cacheList != l || cacheIdx != idx || cacheMax != max) {
+            cacheList = l;
+            cacheIdx = idx;
+            cacheMax = max;
+            cacheCur = fit(mc, cur, max);
+            cacheNext = fit(mc, next, max);
+            cacheCurC = Component.literal(cacheCur).withStyle(net.minecraft.ChatFormatting.BOLD);
+            cacheCw = mc.font.width(cacheCurC);
+            cacheNw = mc.font.width(cacheNext);
+        }
+        next = cacheNext;
         float a = Math.min(1f, (now - changeAt) / 220f);
         int pos = Config.INSTANCE.lyricsPos;
         int y = pos == 1 ? 26 : pos == 2 ? h / 2 + 34 : h - 84;
         int accent = Config.INSTANCE.accentColor() & 0xFFFFFF;
-        Component curC = Component.literal(cur).withStyle(net.minecraft.ChatFormatting.BOLD);
-        int cw = mc.font.width(curC);
-        int nw = mc.font.width(next);
+        Component curC = cacheCurC;
+        int cw = cacheCw;
+        int nw = cacheNw;
         int bw = Math.max(cw, nw) + 16;
         int bh = next.isBlank() ? 14 : 25;
         g.fill(w / 2 - bw / 2, y - 3, w / 2 + bw / 2, y - 3 + bh, ((int) (0x80 * a) << 24));

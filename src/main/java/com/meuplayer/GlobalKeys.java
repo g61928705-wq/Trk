@@ -22,7 +22,14 @@ public final class GlobalKeys {
 
     private static final boolean[] held = new boolean[11];
     private static Set<String> taken = new HashSet<>();
+    private static final int[] codes = new int[11];
+    private static final boolean[] blocked = new boolean[11];
     private static int refresh = 0;
+
+    /** Chame quando uma tecla mudar, pra ler as teclas de novo. */
+    public static void invalidate() {
+        refresh = 0;
+    }
 
     private static void msg(Minecraft mc, String s) {
         if (mc.gui != null) mc.gui.setOverlayMessage(Component.literal("♪ " + s), false);
@@ -38,6 +45,16 @@ public final class GlobalKeys {
         } catch (Throwable ignored) {
         }
         taken = t;
+        Config cf = Config.INSTANCE;
+        for (int i = 0; i < codes.length; i++) {
+            codes[i] = i < 9 ? cf.key(i) : (i == 9 ? GLFW.GLFW_KEY_KP_ADD : GLFW.GLFW_KEY_KP_SUBTRACT);
+            boolean b = false;
+            try {
+                b = t.contains(InputConstants.Type.KEYSYM.getOrCreate(codes[i]).getName());
+            } catch (Throwable ignored) {
+            }
+            blocked[i] = b;
+        }
     }
 
     public static void tick(Minecraft mc) {
@@ -57,16 +74,8 @@ public final class GlobalKeys {
         long win = GLFW.glfwGetCurrentContext();
         Config cf = Config.INSTANCE;
         MusicPlayer p = MusicPlayer.INSTANCE;
-        int[] codes = {cf.key(0), cf.key(1), cf.key(2), cf.key(3), cf.key(4), cf.key(5), cf.key(6),
-                cf.key(7), cf.key(8), GLFW.GLFW_KEY_KP_ADD, GLFW.GLFW_KEY_KP_SUBTRACT};
         for (int i = 0; i < codes.length; i++) {
-            boolean down = false;
-            try {
-                if (!taken.contains(InputConstants.Type.KEYSYM.getOrCreate(codes[i]).getName())) {
-                    down = GLFW.glfwGetKey(win, codes[i]) == GLFW.GLFW_PRESS;
-                }
-            } catch (Throwable ignored) {
-            }
+            boolean down = !blocked[i] && GLFW.glfwGetKey(win, codes[i]) == GLFW.GLFW_PRESS;
             boolean edge = down && !held[i];
             held[i] = down;
             if (!edge) continue;

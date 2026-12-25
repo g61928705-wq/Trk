@@ -21,9 +21,11 @@ public final class Cosmetics {
     private int t = 0;
     private double lastX, lastZ;
 
+    private static final ParticleOptions[] RAINBOW = {ParticleTypes.FLAME, ParticleTypes.WAX_ON, ParticleTypes.HAPPY_VILLAGER,
+            ParticleTypes.SOUL_FIRE_FLAME, ParticleTypes.WITCH, ParticleTypes.HEART};
+
     private ParticleOptions[] rainbow() {
-        return new ParticleOptions[]{ParticleTypes.FLAME, ParticleTypes.WAX_ON, ParticleTypes.HAPPY_VILLAGER,
-                ParticleTypes.SOUL_FIRE_FLAME, ParticleTypes.WITCH, ParticleTypes.HEART};
+        return RAINBOW;
     }
 
     public void tick(Minecraft mc) {
