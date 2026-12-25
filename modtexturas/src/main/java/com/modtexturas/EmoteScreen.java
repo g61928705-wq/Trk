@@ -29,7 +29,7 @@ public class EmoteScreen extends Screen {
     }
 
     private void ghost(int x, int y, int w, int h, Runnable r) {
-        addRenderableWidget(Button.builder(Component.empty(), b -> r.run()).bounds(x, y, w, h).build());
+        addWidget(Button.builder(Component.empty(), b -> r.run()).bounds(x, y, w, h).build());
     }
 
     @Override
@@ -96,7 +96,7 @@ public class EmoteScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
-        super.render(g, mx, my, delta);
+        g.fill(0, 0, width, height, 0x70000000); // fundo simples (sem o desfoque caro do jogo)
         long now = System.currentTimeMillis();
         float dt = Math.min(0.1f, (now - last) / 1000f);
         last = now;

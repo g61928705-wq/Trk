@@ -41,7 +41,7 @@ public class HudEditorScreen extends Screen {
     }
 
     private void ghost(int x, int y, int w, int h, Runnable r) {
-        addRenderableWidget(Button.builder(Component.empty(), b -> r.run()).bounds(x, y, w, h).build());
+        addWidget(Button.builder(Component.empty(), b -> r.run()).bounds(x, y, w, h).build());
     }
 
     private int bw() {
@@ -104,8 +104,7 @@ public class HudEditorScreen extends Screen {
         // grade leve pra ajudar a alinhar
         g.fill(width / 2, 0, width / 2 + 1, height, 0x18FFFFFF);
         g.fill(0, height / 2, width, height / 2 + 1, 0x18FFFFFF);
-        super.render(g, mx, my, delta); // botoes invisiveis ficam cobertos pelo que vem abaixo
-        // o fundo escuro cobre os botoes: refaz so a area do painel depois
+                // o fundo escuro cobre os botoes: refaz so a area do painel depois
 
         if (p != null) {
             List<Util.El> els = U.buildEls(mc, p, new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), true);

@@ -496,11 +496,11 @@ public class MusicScreen extends Screen {
 
         seekX = rs + 30;
         seekW = ctrlW - 60;
-        addRenderableWidget(new SeekSlider(seekX, by + 34, seekW, 10));
+        addWidget(new SeekSlider(seekX, by + 34, seekW, 10));
 
         volX = re + 8;
         volW = x0 + pw - 10 - volX;
-        addRenderableWidget(new VolumeSlider(volX, by + 28, volW, 10, p.getVolume()));
+        addWidget(new VolumeSlider(volX, by + 28, volW, 10, p.getVolume()));
     }
 
     // ---------------------------------------------------------------- login / conta
@@ -871,7 +871,7 @@ public class MusicScreen extends Screen {
     }
 
     private void ghost(int x, int y, int w, int h, Runnable r) {
-        addRenderableWidget(Button.builder(Component.empty(), b -> r.run()).bounds(x, y, w, h).build());
+        addWidget(Button.builder(Component.empty(), b -> r.run()).bounds(x, y, w, h).build());
     }
 
     private static final java.text.Collator COLLATOR = java.text.Collator.getInstance(new java.util.Locale("pt", "BR"));
@@ -1160,7 +1160,7 @@ public class MusicScreen extends Screen {
             clearWidgets();
             init();
         }
-        super.render(g, mx, my, delta); // desenha o fundo; os botoes ficam cobertos abaixo
+        g.fill(0, 0, width, height, 0x70000000); // fundo simples (sem o desfoque caro do jogo)
         long nowMs = System.currentTimeMillis();
         frameDt = Math.min(0.1f, (nowMs - lastFrame) / 1000f);
         lastFrame = nowMs;

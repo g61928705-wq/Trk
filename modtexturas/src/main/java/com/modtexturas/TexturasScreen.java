@@ -110,7 +110,7 @@ public class TexturasScreen extends Screen {
     // ---------------------------------------------------------------- utilidades
 
     private void ghost(int x, int y, int w, int h, Runnable r) {
-        addRenderableWidget(Button.builder(Component.empty(), b -> r.run()).bounds(x, y, w, h).build());
+        addWidget(Button.builder(Component.empty(), b -> r.run()).bounds(x, y, w, h).build());
     }
 
     private static void rfill(GuiGraphics g, int x, int y, int x2, int y2, int c) {
@@ -213,9 +213,18 @@ public class TexturasScreen extends Screen {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 
+    private List<Variantes.Item> shownCache;
+    private int shownCat = -1, shownN = -1;
+    private Object shownSrc;
+
     private List<Variantes.Item> shown() {
+        if (shownCache != null && shownCat == cat && shownN == V.items.size() && shownSrc == V.items) return shownCache;
         List<Variantes.Item> out = new ArrayList<>();
         for (Variantes.Item it : V.items) if (cat == 0 || it.cat == cat) out.add(it);
+        shownCache = out;
+        shownCat = cat;
+        shownN = V.items.size();
+        shownSrc = V.items;
         return out;
     }
 
@@ -967,7 +976,7 @@ public class TexturasScreen extends Screen {
             clearWidgets();
             init();
         }
-        super.render(g, mx, my, delta); // os botoes ficam cobertos pelo que e desenhado abaixo
+        g.fill(0, 0, width, height, 0x70000000); // fundo simples (sem o desfoque caro do jogo)
         long nowMs = System.currentTimeMillis();
         frameDt = Math.min(0.1f, (nowMs - lastFrame) / 1000f);
         lastFrame = nowMs;
