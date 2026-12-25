@@ -45,8 +45,9 @@ public final class ViewModel {
 
     public void load() {
         try {
-            if (!Files.exists(file())) return;
-            JsonObject o = gson.fromJson(Files.readString(file(), StandardCharsets.UTF_8), JsonObject.class);
+            String txt = Persist.read(file());
+            if (txt == null) return;
+            JsonObject o = gson.fromJson(txt, JsonObject.class);
             if (o == null) return;
             if (o.has("on")) on = o.get("on").getAsBoolean();
             if (o.has("style")) style = Math.max(0, Math.min(4, o.get("style").getAsInt()));
@@ -63,9 +64,8 @@ public final class ViewModel {
             o.addProperty("on", on);
             o.addProperty("style", style);
             for (int i = 0; i < v.length; i++) o.addProperty("v" + i, v[i]);
-            Files.createDirectories(file().getParent());
-            Files.writeString(file(), gson.toJson(o), StandardCharsets.UTF_8);
-        } catch (IOException ignored) {
+            Persist.write(file(), gson.toJson(o));
+        } catch (Exception ignored) {
         }
     }
 

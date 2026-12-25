@@ -107,8 +107,9 @@ public final class Variantes {
         scan();
         try {
             Path f = cfgFile();
-            if (Files.exists(f)) {
-                JsonObject o = gson.fromJson(Files.readString(f, StandardCharsets.UTF_8), JsonObject.class);
+            String txt = Persist.read(f);
+            if (txt != null) {
+                JsonObject o = gson.fromJson(txt, JsonObject.class);
                 if (o != null && o.has("escolhas")) {
                     for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("escolhas").entrySet()) {
                         if (findVar(e.getKey(), e.getValue().getAsString()) != null) {
@@ -148,7 +149,7 @@ public final class Variantes {
             o.addProperty("size", size);
             o.addProperty("invLines", invLines);
             Files.createDirectories(cfgFile().getParent());
-            Files.writeString(cfgFile(), gson.toJson(o), StandardCharsets.UTF_8);
+            Persist.write(cfgFile(), gson.toJson(o));
         } catch (IOException ignored) {
         }
     }

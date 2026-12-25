@@ -77,9 +77,10 @@ public class Config {
 
     public void load() {
         file = FabricLoader.getInstance().getConfigDir().resolve("meuplayer.json");
-        if (Files.exists(file)) {
-            try (Reader r = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-                Config c = GSON.fromJson(r, Config.class);
+        String txt = Persist.read(file);
+        if (txt != null) {
+            try {
+                Config c = GSON.fromJson(txt, Config.class);
                 if (c != null) {
                     accent = c.accent;
                     bg = c.bg;
@@ -129,8 +130,8 @@ public class Config {
 
     public void save() {
         if (file == null) return;
-        try (Writer w = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
-            GSON.toJson(this, w);
+        try {
+            Persist.write(file, GSON.toJson(this));
         } catch (Exception ignored) {
         }
         Accounts.INSTANCE.savePrefs(accent, bg);

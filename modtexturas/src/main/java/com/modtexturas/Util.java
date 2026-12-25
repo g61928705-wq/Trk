@@ -269,8 +269,9 @@ public final class Util {
     public void load() {
         try {
             Path f = cfgFile();
-            if (!Files.exists(f)) return;
-            JsonObject o = gson.fromJson(Files.readString(f, StandardCharsets.UTF_8), JsonObject.class);
+            String txt = Persist.read(f);
+            if (txt == null) return;
+            JsonObject o = gson.fromJson(txt, JsonObject.class);
             if (o == null) return;
             if (o.has("on")) {
                 for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("on").entrySet()) {
@@ -282,13 +283,16 @@ public final class Util {
             }
             if (o.has("hud")) {
                 for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("hud").entrySet()) {
-                    JsonObject one = e.getValue().getAsJsonObject();
-                    Hel h = new Hel();
-                    h.x = one.get("x").getAsFloat();
-                    h.y = one.get("y").getAsFloat();
-                    h.s = one.get("s").getAsFloat();
-                    h.col = one.get("c").getAsInt();
-                    hel.put(e.getKey(), h);
+                    try {
+                        JsonObject one = e.getValue().getAsJsonObject();
+                        Hel h = new Hel();
+                        h.x = one.get("x").getAsFloat();
+                        h.y = one.get("y").getAsFloat();
+                        h.s = one.get("s").getAsFloat();
+                        h.col = one.get("c").getAsInt();
+                        hel.put(e.getKey(), h);
+                    } catch (Exception ignored) {
+                    }
                 }
             }
             if (o.has("fov")) fov = Mth.clamp(o.get("fov").getAsInt(), 30, 110);
@@ -344,7 +348,7 @@ public final class Util {
             }
             o.add("marks", ja);
             Files.createDirectories(cfgFile().getParent());
-            Files.writeString(cfgFile(), gson.toJson(o), StandardCharsets.UTF_8);
+            Persist.write(cfgFile(), gson.toJson(o));
         } catch (Exception ignored) {
         }
     }
