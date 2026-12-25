@@ -17,18 +17,13 @@ import net.minecraft.world.item.ItemStack;
 public final class Cosmetics3D {
     public static final Cosmetics3D I = new Cosmetics3D();
 
-    /** Ordem = id do modelo (indice + 1). Tem de bater com o gerador. */
-    static final String[] MODELS = {"head_crown", "head_ice", "head_halo", "head_horns", "head_balaclava", "head_menpo", "head_kabuto",
-            "head_oni", "head_skull", "back_angel", "back_angel_b", "back_demon", "back_demon_b", "back_dragon", "back_dragon_b",
-            "back_butterfly", "back_butterfly_b", "back_katana", "back_katanas", "back_buster", "back_cape_red", "back_cape_black",
-            "aura_blue", "aura_gold", "aura_fire", "aura_dark", "aura_orbs", "aura_pillar"};
-
-    public static final String[] HEAD_N = {"Nenhum", "Coroa de ouro", "Coroa de gelo", "Halo de anjo", "Chifres", "Balaclava", "Máscara menpo (samurai)", "Elmo kabuto", "Máscara oni", "Caveira"};
-    static final String[] HEAD_K = {null, "head_crown", "head_ice", "head_halo", "head_horns", "head_balaclava", "head_menpo", "head_kabuto", "head_oni", "head_skull"};
-    public static final String[] BACK_N = {"Nenhum", "Asas de anjo", "Asas de demônio", "Asas de dragão", "Asas de borboleta", "Katana nas costas", "Duas katanas", "Espadão gigante", "Capa vermelha", "Capa preta"};
-    static final String[] BACK_K = {null, "back_angel", "back_demon", "back_dragon", "back_butterfly", "back_katana", "back_katanas", "back_buster", "back_cape_red", "back_cape_black"};
-    public static final String[] AURA_N = {"Nenhuma", "Anéis azuis", "Anéis dourados", "Anéis de fogo", "Anéis sombrios", "Orbes girando", "Pilar de energia"};
-    static final String[] AURA_K = {null, "aura_blue", "aura_gold", "aura_fire", "aura_dark", "aura_orbs", "aura_pillar"};
+    static final String[] MODELS = Cosmetics3DData.MODELS;
+    public static final String[] HEAD_N = Cosmetics3DData.HEAD_N;
+    static final String[] HEAD_K = Cosmetics3DData.HEAD_K;
+    public static final String[] BACK_N = Cosmetics3DData.BACK_N;
+    static final String[] BACK_K = Cosmetics3DData.BACK_K;
+    public static final String[] AURA_N = Cosmetics3DData.AURA_N;
+    static final String[] AURA_K = Cosmetics3DData.AURA_K;
     public static final String[] ADJ = {"-0.20", "-0.10", "0", "+0.10", "+0.20", "+0.30"};
 
     private ClientLevel lvl;
@@ -91,9 +86,7 @@ public final class Cosmetics3D {
                 clear(i);
                 continue;
             }
-            if (i == 1 && w.equals("back_angel") || i == 1 && w.equals("back_demon") || i == 1 && w.equals("back_dragon") || i == 1 && w.equals("back_butterfly")) {
-                if (((t / 8) & 1) == 1) w = w + "_b";
-            }
+            if (i == 1 && Cosmetics3DData.BACK_W[Math.min(U.b("c3Back"), Cosmetics3DData.BACK_W.length - 1)] && ((t / 8) & 1) == 1) w = w + "_b";
             if (st[i] != null && st[i].isRemoved()) st[i] = null;
             if (st[i] == null || !w.equals(cur[i])) {
                 clear(i);

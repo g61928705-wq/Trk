@@ -442,6 +442,7 @@ public class TexturasScreen extends Screen {
             if (o.ch != null) {
                 ghost(mainX + 10 + cw - 128, cy + 3, 14, 14, () -> U.bstep(o, -1));
                 ghost(mainX + 10 + cw - 18, cy + 3, 14, 14, () -> U.bstep(o, 1));
+                if (o.ch.length > 12) ghost(mainX + 10 + cw - 110, cy + 3, 74, 14, () -> U.bstep(o, 5));
             }
             ghost(mainX + 10, cy, cw, 20, () -> U.bstep(o, 1));
         }
@@ -485,7 +486,7 @@ public class TexturasScreen extends Screen {
                 boolean hp = inside(mx, my, mainX + 10 + cw - 18, cy + 3, 14, 14);
                 button(g, mainX + 10 + cw - 128, cy + 3, 14, 14, "<", hm, false, true, false);
                 button(g, mainX + 10 + cw - 18, cy + 3, 14, 14, ">", hp, false, true, false);
-                centered(g, o.ch[U.b(o.id)], mainX + 10 + cw - 73, cy + 6, YEL);
+                centered(g, o.ch.length > 12 ? fit(o.ch[U.b(o.id)], 70) : o.ch[U.b(o.id)], mainX + 10 + cw - 73, cy + 6, YEL);
             }
         }
         net.minecraft.client.Minecraft mcl = net.minecraft.client.Minecraft.getInstance();

@@ -164,8 +164,8 @@ public final class Util {
                     new Opt("cHead", "Cabeça (coroa, halo)", Cosmetics.HEAD, 0),
                     new Opt("cBack", "Costas (asas, capa)", Cosmetics.BACK, 0),
                     new Opt("cTrail", "Rastro nos passos", Cosmetics.TRAIL, 0)},
-            {new Opt("c3Head", "Cabeça 3D", Cosmetics3D.HEAD_N, 0),
-                    new Opt("c3Back", "Costas 3D (asas, capa, espadas)", Cosmetics3D.BACK_N, 0),
+            {new Opt("c3Head", "Cabeça 3D (toque no nome pula 5)", Cosmetics3D.HEAD_N, 0),
+                    new Opt("c3Back", "Costas 3D (asas, capas, espadas...)", Cosmetics3D.BACK_N, 0),
                     new Opt("c3Aura", "Aura 3D", Cosmetics3D.AURA_N, 0),
                     new Opt("c3Flip", "Virar 180° (se estiver de costas)", null, 0),
                     new Opt("c3Adj", "Ajuste de altura", Cosmetics3D.ADJ, 2)}
