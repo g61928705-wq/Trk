@@ -339,33 +339,7 @@ public class MusicPlayer {
         }
     }
 
-    private long sleepAt = 0L;
-
-    /** Timer pra dormir: off, 15, 30, 60, 90 minutos. Quando acaba, pausa a musica. */
-    public void cycleSleep() {
-        int[] opt = {0, 15, 30, 60, 90};
-        int cur = sleepMinutesLeft();
-        int next = 0;
-        if (cur > 0) {
-            int idx = 0;
-            for (int i = 1; i < opt.length; i++) if (cur <= opt[i]) { idx = i; break; }
-            if (cur > 90) idx = opt.length - 1;
-            next = opt[(idx + 1) % opt.length];
-        } else {
-            next = opt[1];
-        }
-        sleepAt = next == 0 ? 0L : System.currentTimeMillis() + next * 60000L;
-    }
-
-    public int sleepMinutesLeft() {
-        return sleepAt == 0L ? 0 : (int) Math.max(1, (sleepAt - System.currentTimeMillis() + 59999L) / 60000L);
-    }
-
     public void tick() {
-        if (sleepAt != 0L && System.currentTimeMillis() >= sleepAt) {
-            sleepAt = 0L;
-            if (isActive() && !isPaused()) togglePause();
-        }
         if (!autoDone) {
             Minecraft mc0 = Minecraft.getInstance();
             if (mc0.level != null) {
