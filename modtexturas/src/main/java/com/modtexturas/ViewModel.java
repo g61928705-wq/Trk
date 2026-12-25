@@ -31,6 +31,28 @@ public final class ViewModel {
     private static final float[] STEP = {0.05f, 0.05f, 0.05f, 0.05f, 0.05f, 0.05f, 5, 5, 5, 5, 5, 5, 10};
     private static final float[] DEF = {0.5f, -0.3f, -0.7f, 0.5f, 0.5f, 0.5f, 0, 0, 0, -80, 90, 0, 100};
 
+    public static final String[] PRESET_NAMES = {"Padrão", "Estilo Soup", "Baixa", "Grande", "Sem giro", "Rápida"};
+    // posicao XYZ, tamanho XYZ, rotacao XYZ, giro do golpe XYZ, velocidade
+    private static final float[][] PRESETS = {
+            DEF,
+            {0.3f, -0.3f, -1.0f, 2.0f, 0.26f, 2.0f, 0, 0, 0, -60, 0, 0, 100},
+            {0.55f, -0.5f, -0.8f, 0.4f, 0.4f, 0.4f, 0, 0, 0, -60, 60, 0, 100},
+            {0.4f, -0.3f, -0.9f, 0.75f, 0.75f, 0.75f, 0, 0, 0, -80, 90, 0, 100},
+            {0.5f, -0.3f, -0.7f, 0.5f, 0.5f, 0.5f, 0, 0, 0, 0, 0, 0, 100},
+            {0.5f, -0.3f, -0.7f, 0.5f, 0.5f, 0.5f, 0, 0, 0, -80, 90, 0, 220}};
+
+    public void preset(int i) {
+        System.arraycopy(PRESETS[i], 0, v, 0, v.length);
+        style = i == 0 ? 0 : 4;
+        save();
+    }
+
+    public boolean isPreset(int i) {
+        if (i == 0 ? style != 0 : style != 4) return false;
+        for (int k = 0; k < v.length; k++) if (Math.abs(v[k] - PRESETS[i][k]) > 0.0005f) return false;
+        return true;
+    }
+
     public static final ViewModel I = new ViewModel();
 
     public boolean on = false;

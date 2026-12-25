@@ -689,6 +689,13 @@ public class TexturasScreen extends Screen {
     }
 
     private List<HRow> handRows() {
+        if (handCache != null && handSearch.equals(handCacheQ)) return handCache;
+        handCacheQ = handSearch;
+        handCache = handRows0();
+        return handCache;
+    }
+
+    private List<HRow> handRows0() {
         List<HRow> all = new ArrayList<>();
         all.add(new HRow(0, -1, "Configuração básica"));
         all.add(new HRow(1, -1, "Estilo do golpe"));
@@ -706,7 +713,7 @@ public class TexturasScreen extends Screen {
     }
 
     private int handRowsVisible() {
-        return Math.max(1, (by - 22 - (y0 + 48)) / HROW);
+        return Math.max(1, (by - 22 - handTop()) / HROW);
     }
 
     private int handBoxW() {
@@ -718,8 +725,27 @@ public class TexturasScreen extends Screen {
     }
 
     private int handBoxX() {
-        return x0 + pw - 10 - handReporW() - 4 - handBoxW();
+        return x0 + pw - 10 - handReporW() - 4 - 14 - 2 - handBoxW();
     }
+
+    private int handMinusX() {
+        return handBoxX() - 2 - 14;
+    }
+
+    private int handPlusX() {
+        return handBoxX() + handBoxW() + 2;
+    }
+
+    private int handReporX() {
+        return x0 + pw - 10 - handReporW();
+    }
+
+    private int handTop() {
+        return y0 + 66;
+    }
+
+    private List<HRow> handCache;
+    private String handCacheQ;
 
     private void initHand() {
         ViewModel vm = ViewModel.I;
@@ -757,9 +783,9 @@ public class TexturasScreen extends Screen {
             int ri = varPage * vis + r;
             if (ri >= rows.size()) break;
             HRow row = rows.get(ri);
-            int ry = y0 + 48 + r * HROW;
+            int ry = handTop() + r * HROW;
             if (row.type == 1) {
-                ghost(handBoxX(), ry, handBoxW() + 4 + handReporW(), 16, () -> {
+                ghost(handMinusX(), ry, x0 + pw - 10 - handMinusX(), 16, () -> {
                     vm.style = (vm.style + 1) % 5;
                     vm.save();
                 });
@@ -772,13 +798,27 @@ public class TexturasScreen extends Screen {
                     try {
                         String c = t.trim().replace(',', '.');
                         if (c.isEmpty() || c.equals("-") || c.equals(".")) return;
+                        if (vm.style != 4) {
+                            vm.style = 4;
+                            vm.save();
+                        }
                         vm.set(idx, Float.parseFloat(c));
                     } catch (NumberFormatException ignored) {
                     }
                 });
                 addWidget(eb);
                 handBoxes.add(eb);
-                ghost(handBoxX() + handBoxW() + 4, ry, handReporW(), 16, () -> {
+                ghost(handMinusX(), ry, 14, 16, () -> {
+                    if (vm.style != 4) vm.style = 4;
+                    vm.step(idx, -1);
+                    eb.setValue(vm.edit(idx));
+                });
+                ghost(handPlusX(), ry, 14, 16, () -> {
+                    if (vm.style != 4) vm.style = 4;
+                    vm.step(idx, 1);
+                    eb.setValue(vm.edit(idx));
+                });
+                ghost(handReporX(), ry, handReporW(), 16, () -> {
                     vm.resetOne(idx);
                     eb.setValue(vm.edit(idx));
                 });
@@ -788,6 +828,14 @@ public class TexturasScreen extends Screen {
             vm.reset();
             rebuild();
         });
+        int pw2 = (x0 + pw - 10 - (mainX + 10) - (ViewModel.PRESET_NAMES.length - 1) * 3) / ViewModel.PRESET_NAMES.length;
+        for (int i = 0; i < ViewModel.PRESET_NAMES.length; i++) {
+            final int pi = i;
+            ghost(mainX + 10 + i * (pw2 + 3), y0 + 44, pw2, 14, () -> {
+                vm.preset(pi);
+                rebuild();
+            });
+        }
         initPager(pages, false);
     }
 
@@ -799,6 +847,11 @@ public class TexturasScreen extends Screen {
         boolean ht = inside(mx, my, mainX + 10, y0 + 26, 70, 14);
         button(g, mainX + 10, y0 + 26, 70, 14, vm.on ? "Ligado" : "Desligado", ht, vm.on, true, false);
         if (searchBox != null) searchBox.render(g, mx, my, 0f);
+        int pw2 = (x0 + pw - 10 - (mainX + 10) - (ViewModel.PRESET_NAMES.length - 1) * 3) / ViewModel.PRESET_NAMES.length;
+        for (int i = 0; i < ViewModel.PRESET_NAMES.length; i++) {
+            int px = mainX + 10 + i * (pw2 + 3);
+            button(g, px, y0 + 44, pw2, 14, fit(ViewModel.PRESET_NAMES[i], pw2 - 6), inside(mx, my, px, y0 + 44, pw2, 14), vm.isPreset(i), true, false);
+        }
         List<HRow> rows = handRows();
         int vis = handRowsVisible();
         int pages = Math.max(1, (rows.size() + vis - 1) / vis);
@@ -808,31 +861,36 @@ public class TexturasScreen extends Screen {
             int ri = varPage * vis + r;
             if (ri >= rows.size()) break;
             HRow row = rows.get(ri);
-            int ry = y0 + 48 + r * HROW;
+            int ry = handTop() + r * HROW;
             if (row.type == 0) {
                 g.drawString(font, row.label, mainX + 10, ry + 5, accent);
                 g.fill(mainX + 10, ry + 15, x0 + pw - 10, ry + 16, 0x30FFFFFF);
                 continue;
             }
+            boolean rowHv = inside(mx, my, mainX + 10, ry, x0 + pw - 10 - (mainX + 10), 16);
+            if (rowHv) g.fill(mainX + 10, ry, x0 + pw - 10, ry + 16, 0x18FFFFFF);
+            else if ((r & 1) == 1) g.fill(mainX + 10, ry, x0 + pw - 10, ry + 16, 0x0AFFFFFF);
             boolean live = vm.style == 4 || row.idx == 12;
-            int tc = live ? GRAY : 0xFF707070;
-            int labW = handBoxX() - (mainX + 10) - 6;
+            int tc = live ? (rowHv ? WHITE : GRAY) : 0xFF909090;
+            int labW = handMinusX() - (mainX + 10) - 6;
             g.drawString(font, fit(row.label, labW), mainX + 10 + 6, ry + 4, tc);
             if (row.type == 1) {
-                int w = handBoxW() + 4 + handReporW();
-                boolean hv = inside(mx, my, handBoxX(), ry, w, 16);
-                button(g, handBoxX(), ry, w, 16, fit(ViewModel.STYLES[vm.style], w - 8), hv, false, true, false);
+                int w = x0 + pw - 10 - handMinusX();
+                boolean hv = inside(mx, my, handMinusX(), ry, w, 16);
+                button(g, handMinusX(), ry, w, 16, fit(ViewModel.STYLES[vm.style] + "  (toque pra trocar)", w - 8), hv, false, true, false);
             } else {
                 var eb = handBoxes.get(bi++);
                 eb.render(g, mx, my, 0f);
                 boolean def = vm.isDef(row.idx);
-                int rx = handBoxX() + handBoxW() + 4;
+                int rx = handReporX();
+                button(g, handMinusX(), ry, 14, 16, "-", inside(mx, my, handMinusX(), ry, 14, 16), false, true, false);
+                button(g, handPlusX(), ry, 14, 16, "+", inside(mx, my, handPlusX(), ry, 14, 16), false, true, false);
                 boolean hv = inside(mx, my, rx, ry, handReporW(), 16);
                 button(g, rx, ry, handReporW(), 16, "Repor", hv, false, !def, false);
             }
         }
         if (vm.style != 4) {
-            String note = "Os valores só valem no estilo Livre";
+            String note = "Mexeu num valor? O estilo vira Livre sozinho.";
             if (font.width(note) < mainW - 140) g.drawString(font, note, mainX + 10, by - 14, DIM);
         }
         drawPager(g, mx, my, pages, varPage);
