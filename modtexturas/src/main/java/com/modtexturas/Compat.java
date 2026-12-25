@@ -85,4 +85,10 @@ public final class Compat {
     @SuppressWarnings({"rawtypes"})
     public static void overlay(net.minecraft.client.model.HumanoidModel hm) {
     }
+
+    public static net.minecraft.world.item.ItemStack cosmStack(int id, String key) {
+        net.minecraft.world.item.ItemStack s = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STRUCTURE_VOID);
+        s.set(net.minecraft.core.component.DataComponents.ITEM_MODEL, Identifier.fromNamespaceAndPath("modtexturas", "cosm_" + key));
+        return s;
+    }
 }

@@ -97,4 +97,10 @@ public final class Compat {
             m.rightPants.copyFrom(hm.rightLeg);
         }
     }
+
+    public static net.minecraft.world.item.ItemStack cosmStack(int id, String key) {
+        net.minecraft.world.item.ItemStack s = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STRUCTURE_VOID);
+        s.set(net.minecraft.core.component.DataComponents.ITEM_MODEL, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("modtexturas", "cosm_" + key));
+        return s;
+    }
 }

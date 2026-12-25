@@ -132,7 +132,7 @@ public final class Util {
         }
     }
 
-    public static final String[] BOX_TABS = {"Alvo", "Anel", "Inventário", "Clima e hora", "Abates", "Paisagem", "Cosméticos"};
+    public static final String[] BOX_TABS = {"Alvo", "Anel", "Inventário", "Clima e hora", "Abates", "Paisagem", "Cosméticos", "3D Real"};
     public static final Opt[][] BOX = {
             {new Opt("alvo", "HUD do alvo", null, 0),
                     new Opt("alvoPos", "Posição", new String[]{"Acima da mira", "Abaixo da mira", "Topo da tela"}, 0),
@@ -163,7 +163,12 @@ public final class Util {
             {new Opt("cAura", "Aura", Cosmetics.AURA, 0),
                     new Opt("cHead", "Cabeça (coroa, halo)", Cosmetics.HEAD, 0),
                     new Opt("cBack", "Costas (asas, capa)", Cosmetics.BACK, 0),
-                    new Opt("cTrail", "Rastro nos passos", Cosmetics.TRAIL, 0)}
+                    new Opt("cTrail", "Rastro nos passos", Cosmetics.TRAIL, 0)},
+            {new Opt("c3Head", "Cabeça 3D", Cosmetics3D.HEAD_N, 0),
+                    new Opt("c3Back", "Costas 3D (asas, capa, espadas)", Cosmetics3D.BACK_N, 0),
+                    new Opt("c3Aura", "Aura 3D", Cosmetics3D.AURA_N, 0),
+                    new Opt("c3Flip", "Virar 180° (se estiver de costas)", null, 0),
+                    new Opt("c3Adj", "Ajuste de altura", Cosmetics3D.ADJ, 2)}
     };
     private static final int[] HORAS = {0, 6000, 12000, 18000, 22500};
 
@@ -437,6 +442,7 @@ public final class Util {
             Kills.I.tick(mc);
             Scene.I.tick(mc);
             Cosmetics.I.tick(mc);
+            Cosmetics3D.I.tick(mc);
         } catch (Throwable ignored) {
         }
 
