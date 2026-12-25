@@ -105,4 +105,11 @@ public final class Compat {
         s.getOrCreateTag().putInt("CustomModelData", id);
         return s;
     }
+
+    public static void capture(Recorder.Sink s) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        try (com.mojang.blaze3d.platform.NativeImage img = net.minecraft.client.Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
+            s.accept(img.getPixelsRGBA(), img.getWidth(), img.getHeight());
+        }
+    }
 }

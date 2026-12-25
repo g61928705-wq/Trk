@@ -21,7 +21,13 @@ public class TexturasClient implements ClientModInitializer {
                 Compat.newKey("key.modtexturas.open", GLFW.GLFW_KEY_U));
         KeyMapping emoteKey = KeyBindingHelper.registerKeyBinding(
                 Compat.newKey("key.modtexturas.emote", GLFW.GLFW_KEY_B));
+        KeyMapping recKey = KeyBindingHelper.registerKeyBinding(
+                Compat.newKey("key.modtexturas.rec", GLFW.GLFW_KEY_F8));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            while (recKey.consumeClick()) {
+                Util.I.box.put("recOn", Util.I.b("recOn") == 1 ? 0 : 1);
+                Util.I.save();
+            }
             while (emoteKey.consumeClick()) {
                 if (Emotes.I.active()) Emotes.I.stop();
                 else if (client.screen == null && client.player != null) client.setScreen(new EmoteScreen());

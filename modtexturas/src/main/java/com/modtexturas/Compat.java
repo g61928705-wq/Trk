@@ -91,4 +91,15 @@ public final class Compat {
         s.set(net.minecraft.core.component.DataComponents.ITEM_MODEL, Identifier.fromNamespaceAndPath("modtexturas", "cosm_" + key));
         return s;
     }
+
+    public static void capture(Recorder.Sink s) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        com.mojang.blaze3d.pipeline.RenderTarget rt = mc.getMainRenderTarget();
+        com.mojang.blaze3d.platform.NativeImage[] holder = new com.mojang.blaze3d.platform.NativeImage[1];
+        net.minecraft.client.Screenshot.takeScreenshot(rt, img -> {
+            try (img) {
+                s.accept(img.getPixelsABGR(), img.getWidth(), img.getHeight());
+            }
+        });
+    }
 }

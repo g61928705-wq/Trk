@@ -138,7 +138,7 @@ public final class Util {
         }
     }
 
-    public static final String[] BOX_TABS = {"Alvo", "Anel", "Inventário", "Clima e hora", "Abates", "Paisagem", "Cosméticos", "3D Real", "Mão 3D"};
+    public static final String[] BOX_TABS = {"Alvo", "Anel", "Inventário", "Clima e hora", "Abates", "Paisagem", "Cosméticos", "3D Real", "Mão 3D", "Gravar tela"};
     public static final Opt[][] BOX = {
             {new Opt("alvo", "HUD do alvo", null, 0),
                     new Opt("alvoPos", "Posição", new String[]{"Acima da mira", "Abaixo da mira", "Topo da tela"}, 0),
@@ -179,7 +179,13 @@ public final class Util {
                     new Opt("c3Side", "Qual mão", Cosmetics3D.SIDE, 0),
                     new Opt("c3Arm", "Posição do braço", Cosmetics3D.ARM, 1),
                     new Opt("c3Flip", "Virar 180° (se estiver de costas)", null, 0),
-                    new Opt("c3Adj", "Ajuste de altura", Cosmetics3D.ADJ, 2)}
+                    new Opt("c3Adj", "Ajuste de altura", Cosmetics3D.ADJ, 2)},
+            {new Opt("recOn", "Gravando agora (tecla F8)", null, 0),
+                    new Opt("recFps", "Quadros por segundo", Recorder.FPS_N, 1),
+                    new Opt("recScale", "Tamanho do vídeo", Recorder.SCALE_N, 0),
+                    new Opt("recQ", "Qualidade", Recorder.Q_N, 1),
+                    new Opt("recDl", "Copiar pra pasta Download ao parar", null, 1),
+                    new Opt("recHud", "Mostrar REC na tela", null, 1)}
     };
     private static final int[] HORAS = {0, 6000, 12000, 18000, 22500};
 
@@ -449,6 +455,7 @@ public final class Util {
     // ---------------------------------------------------------------- tick
 
     public void tick(Minecraft mc) {
+        Recorder.I.tick(mc);
         LocalPlayer p = mc.player;
         if (p == null || mc.level == null) {
             havePrev = false;
@@ -844,6 +851,8 @@ public final class Util {
 
     public void hud(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance();
+        Recorder.I.frame(mc);
+        Recorder.I.drawHud(g, mc);
         long now = System.currentTimeMillis();
         frames++;
         if (now - fpsAt >= 1000) {
