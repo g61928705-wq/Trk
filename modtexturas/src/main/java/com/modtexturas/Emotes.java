@@ -17,7 +17,12 @@ public final class Emotes {
             "Take the L (Fortnite)", "Dab", "Roblox: Dança 1", "Roblox: Comemorar", "Roblox: Rir",
             "Roblox: Apontar", "Roblox: Dança 3", "Macarena", "Moonwalk", "Gangnam Style",
             "Robô", "Polichinelo", "Zumbi", "Corrida Naruto", "T-pose",
-            "Reverência", "Giro", "Rebolar", "Quadradinho (funk)", "Passinho (funk)"
+            "Reverência", "Giro", "Rebolar", "Quadradinho (funk)", "Passinho (funk)",
+            "Aplauso", "Salto de comemoração", "Boxe", "Karatê", "Guitarra imaginária",
+            "Cantor", "Acenar", "Pensando", "Facepalm", "Continência",
+            "Pose de herói", "Voando (super-herói)", "Ioga (árvore)", "Agachamento", "Corrida parada",
+            "Shuffle", "Charleston", "Twist", "Dança do pato", "Onda",
+            "Nadar", "Bateria", "Torcida", "Pose ninja", "Vitória"
     };
 
     private static final float[] POSE = new float[16];
@@ -379,6 +384,256 @@ public final class Emotes {
                 p[8] = -.8f - a * .4f;
                 p[3] = a * .3f;
                 p[15] = Math.abs(a) * .05f;
+            }
+            case 25 -> { // Aplauso
+                a = Math.abs(sn(s * 12));
+                p[5] = -1.3f;
+                p[8] = -1.3f;
+                p[6] = -.5f + a * .5f;
+                p[9] = .5f - a * .5f;
+                p[0] = .1f;
+            }
+            case 26 -> { // Salto de comemoracao
+                a = Math.abs(sn(s * 5));
+                p[15] = a * .45f;
+                p[5] = -3.0f;
+                p[8] = -3.0f;
+                p[7] = .3f;
+                p[10] = -.3f;
+                p[11] = -a * .4f;
+                p[13] = a * .4f;
+            }
+            case 27 -> { // Boxe
+                a = sn(s * 9);
+                b = sn(s * 9 + 3.14f);
+                p[5] = -1.4f - Math.max(0, a) * .8f;
+                p[8] = -1.4f - Math.max(0, b) * .8f;
+                p[6] = -.4f;
+                p[9] = .4f;
+                p[3] = a * .25f;
+                p[4] = .15f;
+                p[12] = .2f;
+                p[14] = -.2f;
+                p[15] = Math.abs(a) * .02f;
+            }
+            case 28 -> { // Karate
+                a = Math.max(0, sn(s * 4));
+                p[5] = -1.5f;
+                p[8] = -1.0f - a * .6f;
+                p[6] = -.3f;
+                p[11] = -a * 1.3f;
+                p[12] = .25f;
+                p[14] = -.25f;
+                p[3] = .3f;
+                p[15] = a * .03f;
+            }
+            case 29 -> { // Guitarra imaginaria
+                a = sn(s * 10);
+                p[5] = -1.0f + a * .2f;
+                p[6] = -.7f;
+                p[8] = -1.1f;
+                p[9] = .5f;
+                p[0] = sn(s * 5) * .25f;
+                p[3] = .3f;
+                p[12] = .2f;
+                p[14] = -.2f;
+                p[15] = Math.abs(sn(s * 5)) * .03f;
+            }
+            case 30 -> { // Cantor (microfone)
+                a = sn(s * 3);
+                p[5] = -1.9f;
+                p[6] = -.9f;
+                p[8] = -.2f + a * .3f;
+                p[10] = -.3f;
+                p[0] = -.2f + a * .1f;
+                p[4] = -.1f;
+                p[15] = Math.abs(a) * .02f;
+            }
+            case 31 -> { // Acenar
+                a = sn(s * 8);
+                p[5] = -2.9f;
+                p[7] = .3f + a * .5f;
+            }
+            case 32 -> { // Pensando
+                p[5] = -2.2f;
+                p[6] = -1.0f;
+                p[8] = -1.0f;
+                p[9] = .8f;
+                p[0] = .3f;
+                p[1] = sn(s * 1.5f) * .3f;
+            }
+            case 33 -> { // Facepalm
+                a = Math.min(1f, s * 2f);
+                p[5] = -2.7f * a;
+                p[6] = -.4f * a;
+                p[0] = .5f * a;
+                p[4] = .1f * a;
+                p[8] = 0;
+            }
+            case 34 -> { // Continencia
+                p[5] = -2.6f;
+                p[6] = -1.0f;
+                p[7] = .3f;
+                p[0] = -.1f;
+            }
+            case 35 -> { // Pose de heroi
+                p[5] = -.2f;
+                p[7] = .9f;
+                p[6] = .6f;
+                p[8] = -.2f;
+                p[10] = -.9f;
+                p[9] = -.6f;
+                p[12] = .2f;
+                p[14] = -.2f;
+                p[0] = -.15f;
+            }
+            case 36 -> { // Voando (super-heroi)
+                p[5] = -3.1f;
+                p[8] = -.1f;
+                p[10] = -.1f;
+                p[4] = .9f;
+                p[0] = -.7f;
+                p[11] = .5f;
+                p[13] = .3f;
+                p[15] = .35f + sn(s * 3) * .05f;
+            }
+            case 37 -> { // Ioga arvore
+                p[5] = -3.1f;
+                p[8] = -3.1f;
+                p[7] = .2f;
+                p[10] = -.2f;
+                p[13] = -1.4f;
+                p[14] = -.7f;
+                p[3] = 0;
+                p[0] = sn(s * 1.2f) * .03f;
+            }
+            case 38 -> { // Agachamento
+                a = (1f - (float) Math.cos(s * 3.5f)) / 2f;
+                p[5] = -1.5f;
+                p[8] = -1.5f;
+                p[11] = -a * 1.3f;
+                p[13] = -a * 1.3f;
+                p[4] = a * .5f;
+                p[15] = -a * .35f;
+            }
+            case 39 -> { // Corrida parada
+                a = sn(s * 14);
+                p[11] = a * 1.2f;
+                p[13] = -a * 1.2f;
+                p[5] = -a * 1.1f;
+                p[8] = a * 1.1f;
+                p[4] = .2f;
+                p[15] = Math.abs(a) * .06f;
+            }
+            case 40 -> { // Shuffle
+                a = sn(s * 12);
+                p[12] = Math.max(0, a) * .35f;
+                p[14] = Math.min(0, a) * .35f;
+                p[11] = a * .35f;
+                p[13] = -a * .35f;
+                p[5] = -.6f + a * .4f;
+                p[8] = -.6f - a * .4f;
+                p[4] = .2f;
+                p[15] = Math.abs(a) * .04f;
+            }
+            case 41 -> { // Charleston
+                a = sn(s * 10);
+                p[11] = Math.max(0, a) * 1.1f;
+                p[13] = Math.max(0, -a) * 1.1f;
+                p[5] = -a * .9f;
+                p[8] = a * .9f;
+                p[7] = .5f;
+                p[10] = -.5f;
+                p[15] = Math.abs(a) * .03f;
+            }
+            case 42 -> { // Twist
+                a = sn(s * 8);
+                p[3] = a * .7f;
+                p[1] = -a * .5f;
+                p[5] = -1.0f;
+                p[8] = -1.0f;
+                p[6] = a * .5f;
+                p[9] = a * .5f;
+                p[12] = .15f;
+                p[14] = -.15f;
+                p[15] = Math.abs(sn(s * 4)) * .03f;
+            }
+            case 43 -> { // Danca do pato
+                a = Math.abs(sn(s * 7));
+                p[5] = -1.5f;
+                p[8] = -1.5f;
+                p[6] = -.7f + a * .7f;
+                p[9] = .7f - a * .7f;
+                p[4] = .3f;
+                p[0] = -.2f;
+                p[11] = -a * .4f;
+                p[13] = -a * .4f;
+                p[15] = -a * .06f;
+            }
+            case 44 -> { // Onda
+                a = sn(s * 6);
+                p[5] = -1.5f + a * .9f;
+                p[8] = -1.5f - a * .9f;
+                p[7] = .5f + a * .3f;
+                p[10] = -.5f + a * .3f;
+                p[3] = a * .25f;
+                p[4] = .1f;
+            }
+            case 45 -> { // Nadar
+                a = s * 7f;
+                p[5] = -sn(a) * 2.4f - 1.5f;
+                p[8] = -sn(a + 3.14f) * 2.4f - 1.5f;
+                p[4] = 1.0f;
+                p[0] = -.8f;
+                p[11] = sn(s * 14) * .4f;
+                p[13] = -sn(s * 14) * .4f;
+                p[15] = .3f;
+            }
+            case 46 -> { // Bateria
+                a = sn(s * 16);
+                b = sn(s * 16 + 2f);
+                p[5] = -1.3f - Math.max(0, a) * .8f;
+                p[8] = -1.3f - Math.max(0, b) * .8f;
+                p[6] = -.3f;
+                p[9] = .3f;
+                p[12] = .3f;
+                p[14] = -.3f;
+                p[11] = -.8f - Math.max(0, sn(s * 8)) * .3f;
+                p[0] = sn(s * 4) * .15f;
+                p[15] = Math.abs(sn(s * 8)) * .02f;
+            }
+            case 47 -> { // Torcida (pompons)
+                a = sn(s * 7);
+                p[5] = -3.0f + a * .3f;
+                p[8] = -3.0f - a * .3f;
+                p[7] = .3f + Math.abs(a) * .3f;
+                p[10] = -.3f - Math.abs(a) * .3f;
+                p[12] = .2f;
+                p[14] = -.2f;
+                p[15] = Math.abs(sn(s * 7)) * .1f;
+            }
+            case 48 -> { // Pose ninja
+                p[5] = -1.7f;
+                p[6] = -.9f;
+                p[8] = -1.7f;
+                p[9] = .9f;
+                p[3] = .5f;
+                p[4] = .1f;
+                p[11] = -.2f;
+                p[12] = .4f;
+                p[14] = -.1f;
+                p[13] = .3f;
+                p[15] = -.05f;
+            }
+            case 49 -> { // Vitoria
+                a = Math.min(1f, s * 3f);
+                p[5] = -3.0f * a;
+                p[8] = -3.0f * a;
+                p[7] = .4f * a + sn(s * 6) * .1f;
+                p[10] = -.4f * a - sn(s * 6) * .1f;
+                p[0] = -.35f * a;
+                p[4] = -.15f * a;
+                p[15] = Math.abs(sn(s * 4)) * .04f;
             }
             default -> { // Passinho
                 a = sn(s * 14);
