@@ -89,6 +89,10 @@ public final class Util {
             new F("recarga", 0, "Recarga do ataque", "A força do seu próximo golpe."),
             new F("marcas", 0, "Locais marcados", "Tecla J marca o lugar; mostra a distância e a direção."),
             new F("morte", 0, "Local da morte", "Mostra e avisa no chat onde você morreu."),
+            new F("nether", 0, "Coordenadas Nether/Overworld", "Mostra a coordenada equivalente na outra dimensão (÷8 ou ×8)."),
+            new F("chunk", 0, "Chunk", "Em qual chunk você está e a posição dentro dele."),
+            new F("bioma", 0, "Bioma", "O nome do bioma onde você está."),
+            new F("perigo", 0, "Monstros por perto", "Quantos monstros estão a até 12 blocos e o mais próximo."),
             // ---- Visao
             new F("noturna", 1, "Visão noturna", "Enxerga no escuro (só visual, só no seu jogo)."),
             new F("zoom", 1, "Zoom", "Segure a tecla C para aproximar. Toque em - e + para o zoom."),
@@ -114,6 +118,8 @@ public final class Util {
             new F("invcheio", 3, "Inventário cheio", "Avisa quando não cabe mais nada."),
             new F("totem", 3, "Sem totem na mão", "Avisa quando a mão secundária não tem totem."),
             new F("noite", 3, "Anoiteceu", "Avisa quando é hora de dormir."),
+            new F("chuva", 3, "Começou a chover", "Avisa quando começa chuva ou tempestade."),
+            new F("queda", 3, "Queda perigosa", "Avisa quando você está caindo de muito alto."),
             new F("pausa", 3, "Lembrete de pausa", "Lembra de descansar. Toque em - e + para os minutos."),
     };
 
@@ -210,6 +216,10 @@ public final class Util {
     }
 
     public final List<Mark> marks = new ArrayList<>();
+    private long biomeAt, perigoAt, quedaAt;
+    private String biomeTxt = "";
+    private int perigoN, perigoD;
+    private boolean wasRain;
 
     public static KeyMapping K_ZOOM, K_HIDE, K_SNEAK, K_WALK, K_ATK, K_USE, K_MARK, K_COPY, K_CHAT;
 
@@ -613,6 +623,15 @@ public final class Util {
                     }
                 }
             }
+            if (is("chuva")) {
+                boolean r = mc.level.isRaining();
+                if (r && !wasRain) p.displayClientMessage(Component.literal(mc.level.isThundering() ? "Tempestade começando!" : "Começou a chover.").withStyle(ChatFormatting.AQUA), true);
+                wasRain = r;
+            }
+            if (is("queda") && p.fallDistance > 8 && !p.isInWater() && System.currentTimeMillis() - quedaAt > 1500) {
+                quedaAt = System.currentTimeMillis();
+                p.displayClientMessage(Component.literal("Cuidado: queda!").withStyle(ChatFormatting.RED), true);
+            }
             if (is("noite")) {
                 long t = mc.level.getDayTime();
                 long day = t / 24000L;
@@ -925,6 +944,44 @@ public final class Util {
                 add(lines, cols, ids, "marcas", best.nome + " " + ar[Math.floorMod(Math.round(rel / 45f), 8)] + " " + (int) Math.sqrt(bd) + "m", 0xFF7FFFD4);
             }
         }
+        if (is("nether")) {
+            String dm = mc.level.dimension().toString();
+            if (dm.contains("the_nether")) add(lines, cols, ids, "nether", "Overworld XZ " + (int) Math.floor(p.getX() * 8) + " " + (int) Math.floor(p.getZ() * 8), 0xFFFFB0B0);
+            else if (dm.contains("overworld")) add(lines, cols, ids, "nether", "Nether XZ " + (int) Math.floor(p.getX() / 8) + " " + (int) Math.floor(p.getZ() / 8), 0xFFFFB0B0);
+        }
+        if (is("chunk")) {
+            int bx = (int) Math.floor(p.getX()), bz = (int) Math.floor(p.getZ());
+            add(lines, cols, ids, "chunk", "Chunk " + (bx >> 4) + " " + (bz >> 4) + " (" + (bx & 15) + "," + (bz & 15) + ")", 0xFFE2E2E2);
+        }
+        if (is("bioma")) {
+            if (now - biomeAt > 1000) {
+                biomeAt = now;
+                try {
+                    String k = mc.level.getBiome(p.blockPosition()).unwrapKey().map(Object::toString).orElse("");
+                    int sl = k.lastIndexOf("/ ");
+                    k = sl >= 0 ? k.substring(sl + 2, k.length() - 1) : k;
+                    int cl = k.indexOf(':');
+                    biomeTxt = (cl >= 0 ? k.substring(cl + 1) : k).replace('_', ' ');
+                } catch (Throwable ignored) {
+                    biomeTxt = "";
+                }
+            }
+            if (!biomeTxt.isEmpty()) add(lines, cols, ids, "bioma", "Bioma " + biomeTxt, 0xFFB0FFB0);
+        }
+        if (is("perigo")) {
+            if (now - perigoAt > 400) {
+                perigoAt = now;
+                int n = 0;
+                double best = 1e9;
+                for (net.minecraft.world.entity.monster.Monster mo : mc.level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, p.getBoundingBox().inflate(12))) {
+                    n++;
+                    best = Math.min(best, mo.distanceTo(p));
+                }
+                perigoN = n;
+                perigoD = (int) best;
+            }
+            if (perigoN > 0) add(lines, cols, ids, "perigo", "Monstros " + perigoN + " (a " + perigoD + "m)", 0xFFFF6060);
+        }
         if (is("morte") && deathText != null) add(lines, cols, ids, "morte", "Morte: " + deathText, 0xFFFF8080);
         if (is("efeitos")) {
             for (MobEffectInstance e : p.getActiveEffects()) {
@@ -968,7 +1025,8 @@ public final class Util {
             {"mem", "Memória"}, {"servidor", "Servidor"}, {"sessao", "Tempo de jogo"}, {"dia", "Dia"}, {"luz", "Luz"},
             {"recarga", "Recarga"}, {"mirabloco", "Bloco mirado"}, {"miramob", "Mob mirado"}, {"marcas", "Locais"},
             {"morte", "Local da morte"}, {"efeitos", "Efeitos"}, {"armadura", "Armadura"}, {"mao", "Item na mão"},
-            {"contadores", "Contadores"}, {"alvo", "HUD do alvo"}, {"inv", "Inventário"}};
+            {"contadores", "Contadores"}, {"alvo", "HUD do alvo"}, {"inv", "Inventário"},
+            {"nether", "Nether/Overworld"}, {"chunk", "Chunk"}, {"bioma", "Bioma"}, {"perigo", "Monstros perto"}};
 
     public static String helName(String id) {
         for (String[] h : HEL) if (h[0].equals(id)) return h[1];
@@ -1029,7 +1087,8 @@ public final class Util {
             {"xp", "XP nível 12", 0xFF80FF20}, {"mem", "RAM 812/4096 MB", 0xFFE2E2E2}, {"servidor", "play.servidor.com", 0xFFE2E2E2},
             {"sessao", "Jogando há 42 min", 0xFFE2E2E2}, {"dia", "Dia 7", 0xFFFFE9A0}, {"luz", "Luz 12", 0xFFFFFFFF},
             {"recarga", "Ataque 100%", 0xFF55FF55}, {"mirabloco", "Bloco: Pedra", 0xFFFFFFFF}, {"miramob", "Zumbi 20/20", 0xFFFF8080},
-            {"marcas", "Casa ↑ 120m", 0xFF7FFFD4}, {"morte", "Morte: 10 64 -20", 0xFFFF8080}};
+            {"marcas", "Casa ↑ 120m", 0xFF7FFFD4}, {"morte", "Morte: 10 64 -20", 0xFFFF8080},
+            {"nether", "Nether XZ 15 -38", 0xFFFFB0B0}, {"chunk", "Chunk 7 -19 (8,3)", 0xFFE2E2E2}, {"bioma", "Bioma plains", 0xFFB0FFB0}, {"perigo", "Monstros 3 (a 7m)", 0xFFFF6060}};
 
     private void textEl(List<El> out, Minecraft mc, String id, List<String> ls, List<Integer> cs) {
         if (ls.isEmpty()) return;

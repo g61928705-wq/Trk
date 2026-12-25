@@ -501,6 +501,7 @@ public class MusicScreen extends Screen {
         volX = re + 8;
         volW = x0 + pw - 10 - volX;
         addRenderableWidget(new VolumeSlider(volX, by + 28, volW, 10, p.getVolume()));
+        if (volW > 70) ghost(volX + volW - 52, by + 9, 52, 14, p::cycleSleep);
     }
 
     // ---------------------------------------------------------------- login / conta
@@ -1734,7 +1735,11 @@ public class MusicScreen extends Screen {
 
         // volume em barrinhas
         String vol = "Volume " + Math.round(p.getVolume() * 100) + "%";
-        text(g, font.plainSubstrByWidth(vol, volW + 4), volX, by + 14, GRAY);
+        text(g, font.plainSubstrByWidth(vol, volW - 56), volX, by + 14, GRAY);
+        if (volW > 70) {
+            int sm = p.sleepMinutesLeft();
+            button(g, mx, my, volX + volW - 52, by + 9, 52, 14, sm > 0 ? "Sono " + sm + "m" : "Sono", false, sm > 0);
+        }
         g.fill(volX, by + 26, volX + volW, by + 40, BAR);
         int segs = 10;
         int segW = Math.max(2, (volW - (segs - 1) * 2) / segs);
