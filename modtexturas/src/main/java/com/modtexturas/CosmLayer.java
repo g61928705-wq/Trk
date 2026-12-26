@@ -18,7 +18,7 @@ import java.util.Map;
 
 /** Desenha os cosmeticos 3D no corpo do jogador local. */
 public class CosmLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
-    private static final Map<String, ItemStackRenderState> CACHE = new HashMap<>();
+    private static final Map<ItemDisplayContext, Map<String, ItemStackRenderState>> CACHE = new java.util.EnumMap<>(ItemDisplayContext.class);
 
     public CosmLayer(RenderLayerParent<AvatarRenderState, PlayerModel> p) {
         super(p);
@@ -37,12 +37,12 @@ public class CosmLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
         if (!Emotes.I.isMe(st.x, st.y, st.z)) return;
         Cosmetics3D.I.render(getParentModel(), ps, (key, slot, left, pose) -> {
             ItemDisplayContext ctx = slot == 3 ? (left ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND) : ItemDisplayContext.HEAD;
-            String ck = key + "/" + ctx;
-            ItemStackRenderState rs = CACHE.get(ck);
+            Map<String, ItemStackRenderState> byKey = CACHE.computeIfAbsent(ctx, x -> new HashMap<>());
+            ItemStackRenderState rs = byKey.get(key);
             if (rs == null) {
                 rs = new ItemStackRenderState();
                 mc.getItemModelResolver().updateForTopItem(rs, Cosmetics3D.stack(key), ctx, mc.level, null, 0);
-                CACHE.put(ck, rs);
+                byKey.put(key, rs);
             }
             rs.submit(pose, col, light, OverlayTexture.NO_OVERLAY, 0);
         });

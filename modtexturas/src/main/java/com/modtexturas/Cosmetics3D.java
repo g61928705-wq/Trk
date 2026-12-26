@@ -27,6 +27,7 @@ public final class Cosmetics3D {
     static final String[] HAND_K = Cosmetics3DData.HAND_K;
     public static final String[] SIDE = {"Esquerda", "Direita"};
     public static final String[] ADJ = {"-0.20", "-0.10", "0", "+0.10", "+0.20", "+0.30"};
+    private static final float[] ADJ_V = {-0.2f, -0.1f, 0f, 0.1f, 0.2f, 0.3f};
 
     public interface Drawer {
         void draw(String key, int slot, boolean left, PoseStack ps);
@@ -35,10 +36,27 @@ public final class Cosmetics3D {
     private static final Map<String, ItemStack> STACKS = new HashMap<>();
 
     public static ItemStack stack(String key) {
-        return STACKS.computeIfAbsent(key, k -> {
-            for (int i = 0; i < MODELS.length; i++) if (MODELS[i].equals(k)) return Compat.cosmStack(i + 1, k);
-            return Compat.cosmStack(1, k);
-        });
+        ItemStack st = STACKS.get(key);
+        if (st != null) return st;
+        int id = 1;
+        for (int i = 0; i < MODELS.length; i++) if (MODELS[i].equals(key)) {
+            id = i + 1;
+            break;
+        }
+        st = Compat.cosmStack(id, key);
+        STACKS.put(key, st);
+        return st;
+    }
+
+    private static final Map<String, String> FLAP = new HashMap<>();
+
+    private static String flapKey(String k) {
+        String r = FLAP.get(k);
+        if (r == null) {
+            r = k + "_b";
+            FLAP.put(k, r);
+        }
+        return r;
     }
 
     private static String pick(String[] keys, String id) {
@@ -54,7 +72,7 @@ public final class Cosmetics3D {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.player.isInvisible() || mc.player.isSpectator()) return;
         float flip = U.b("c3Flip") == 1 ? 180f : 0f;
-        float adj = Float.parseFloat(ADJ[Math.min(U.b("c3Adj"), ADJ.length - 1)].replace("+", ""));
+        float adj = ADJ_V[Math.max(0, Math.min(U.b("c3Adj"), ADJ_V.length - 1))];
         boolean flap = ((System.currentTimeMillis() / 330L) & 1L) == 1L;
         if (head != null) {
             ps.pushPose();
@@ -64,7 +82,7 @@ public final class Cosmetics3D {
             ps.popPose();
         }
         if (back != null) {
-            if (Cosmetics3DData.BACK_W[Math.max(0, Math.min(U.b("c3Back"), Cosmetics3DData.BACK_W.length - 1))] && flap) back = back + "_b";
+            if (flap && Cosmetics3DData.BACK_W[Math.max(0, Math.min(U.b("c3Back"), Cosmetics3DData.BACK_W.length - 1))]) back = flapKey(back);
             ps.pushPose();
             hm.body.translateAndRotate(ps);
             base(ps, flip, adj, 0f);

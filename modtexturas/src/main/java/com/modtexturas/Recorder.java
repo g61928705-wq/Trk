@@ -66,6 +66,8 @@ public final class Recorder {
     private volatile int dropped;
     public volatile String lastInfo = "";
     private boolean capturing;
+    private long hudSec = -1;
+    private String hudTxt;
 
     public boolean active() {
         return active;
@@ -194,11 +196,15 @@ public final class Recorder {
     public void drawHud(net.minecraft.client.gui.GuiGraphics g, Minecraft mc) {
         if (!active || Util.I.b("recHud") != 1) return;
         long s = seconds();
-        String t = String.format("%02d:%02d", s / 60, s % 60);
+        if (s != hudSec || hudTxt == null) {
+            hudSec = s;
+            hudTxt = "REC " + (s / 60 < 10 ? "0" : "") + (s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60);
+        }
+        String t = hudTxt;
         boolean blink = (System.currentTimeMillis() / 600) % 2 == 0;
         int x = mc.getWindow().getGuiScaledWidth() - 60;
         if (blink) g.fill(x, 6, x + 6, 12, 0xFFFF2020);
-        g.drawString(mc.font, "REC " + t, x + 9, 5, 0xFFFFFFFF);
+        g.drawString(mc.font, t, x + 9, 5, 0xFFFFFFFF);
     }
 
     // ---------------------------------------------------------------- thread de compressao + AVI

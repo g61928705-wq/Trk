@@ -192,9 +192,11 @@ public final class Util {
 
     public final Map<String, Integer> box = new LinkedHashMap<>();
 
+    private static final Map<String, Opt> OPT_BY_ID = new java.util.HashMap<>();
+
     private static Opt optOf(String id) {
-        for (Opt[] t : BOX) for (Opt o : t) if (o.id.equals(id)) return o;
-        return null;
+        if (OPT_BY_ID.isEmpty()) for (Opt[] t : BOX) for (Opt o : t) OPT_BY_ID.putIfAbsent(o.id, o);
+        return OPT_BY_ID.get(id);
     }
 
     public int b(String id) {
