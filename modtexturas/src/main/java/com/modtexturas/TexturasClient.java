@@ -16,6 +16,7 @@ public class TexturasClient implements ClientModInitializer {
         ViewModel.I.load();
         Util.I.load();
         Util.registerKeys();
+        CosmLayer.register();
         HudRenderCallback.EVENT.register((g, dt) -> Util.I.hud(g));
         KeyMapping open = OPEN_KEY = KeyBindingHelper.registerKeyBinding(
                 Compat.newKey("key.modtexturas.open", GLFW.GLFW_KEY_U));

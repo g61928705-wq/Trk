@@ -177,7 +177,6 @@ public final class Util {
                     new Opt("c3Adj", "Ajuste de altura", Cosmetics3D.ADJ, 2)},
             {new Opt("c3Hand", "Item 3D na mão (toque no nome pula 5)", Cosmetics3D.HAND_N, 0),
                     new Opt("c3Side", "Qual mão", Cosmetics3D.SIDE, 0),
-                    new Opt("c3Arm", "Posição do braço", Cosmetics3D.ARM, 1),
                     new Opt("c3Flip", "Virar 180° (se estiver de costas)", null, 0),
                     new Opt("c3Adj", "Ajuste de altura", Cosmetics3D.ADJ, 2)},
             {new Opt("recOn", "Gravando agora (tecla F8)", null, 0),
@@ -468,7 +467,6 @@ public final class Util {
             Kills.I.tick(mc);
             Scene.I.tick(mc);
             Cosmetics.I.tick(mc);
-            Cosmetics3D.I.tick(mc);
         } catch (Throwable ignored) {
         }
 
