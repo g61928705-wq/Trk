@@ -9,8 +9,8 @@ public final class Dances {
     }
 
     /** Nome do arquivo de som e batidas por minuto. */
-    public static final String[] STYLE = {"funk", "forro", "samba", "axe", "brega", "pagode", "carimbo", "frevo", "sertanejo", "capoeira", "eletro", "chip", "trap", "reggae", "techno"};
-    public static final int[] BPM = {130, 120, 100, 125, 130, 95, 118, 140, 100, 90, 128, 150, 140, 80, 150};
+    public static final String[] STYLE = {"funk", "forro", "samba", "axe", "brega", "pagode", "carimbo", "frevo", "sertanejo", "capoeira", "eletro", "chip", "trap", "reggae", "techno", "disco", "polka", "salsa", "pop", "bhangra", "swing", "euro", "hiphop", "reggaeton", "folk"};
+    public static final int[] BPM = {130, 120, 100, 125, 130, 95, 118, 140, 100, 90, 128, 150, 140, 80, 150, 120, 130, 100, 120, 110, 150, 135, 90, 95, 140};
 
     // nome, estilo, bracos, pernas, corpo, rapido(0/1)
     private static final Object[][] D = {
@@ -26,7 +26,41 @@ public final class Dances {
             {"Dança do helicóptero", 14, 6, 0, 4, 1}, {"Dança do foguete", 14, 10, 0, 2, 0}, {"Dança da cobra", 10, 3, 7, 3, 0}, {"Dança do sapo", 11, 11, 3, 2, 0},
             {"Dança do palhaço", 11, 7, 5, 1, 0}, {"Eletro: Mãos pro alto", 10, 0, 0, 1, 0}, {"Eletro: Pulinho", 10, 1, 0, 5, 1}, {"Techno: Cabeçada", 14, 8, 0, 5, 1},
             {"Techno: Pogo", 14, 4, 0, 2, 1}, {"Trap: Swag", 12, 2, 7, 3, 0}, {"Trap: Ombro", 12, 3, 2, 1, 0}, {"Phonk: Drift", 12, 11, 3, 2, 0},
-            {"Chiptune: Pixel", 11, 1, 6, 5, 1}, {"Chiptune: Marcha", 11, 7, 1, 1, 0}
+            {"Chiptune: Pixel", 11, 1, 6, 5, 1}, {"Chiptune: Marcha", 11, 7, 1, 1, 0},
+            {"Harlem Shake (meme)", 21, 6, 6, 7, 1},
+            {"Cha-Cha Slide", 22, 1, 9, 1, 0},
+            {"Running Man", 22, 4, 1, 2, 0},
+            {"Carlton", 18, 3, 7, 1, 0},
+            {"Nae Nae", 22, 15, 2, 3, 0},
+            {"Whip", 22, 16, 2, 1, 0},
+            {"Dougie", 22, 3, 9, 6, 0},
+            {"Griddy", 22, 4, 6, 3, 0},
+            {"Renegade (TikTok)", 18, 13, 2, 3, 0},
+            {"Savage (TikTok)", 22, 13, 7, 6, 0},
+            {"K-pop: Ponto", 18, 10, 2, 1, 0},
+            {"K-pop: Coreografia", 18, 9, 1, 5, 0},
+            {"Bollywood", 19, 9, 1, 3, 0},
+            {"Bhangra", 19, 0, 5, 1, 0},
+            {"YMCA", 15, 14, 0, 0, 0},
+            {"Disco Fever", 15, 13, 7, 6, 0},
+            {"Cotton Eye Joe", 24, 7, 5, 1, 0},
+            {"Polca", 16, 5, 1, 1, 0},
+            {"Cossack (agachadinho)", 24, 6, 8, 0, 0},
+            {"Dança irlandesa", 24, 7, 5, 0, 1},
+            {"Salsa", 17, 3, 7, 6, 0},
+            {"Bachata", 17, 5, 2, 6, 0},
+            {"Merengue", 17, 1, 1, 1, 0},
+            {"Swing", 20, 9, 1, 3, 0},
+            {"Lindy hop", 20, 4, 5, 1, 1},
+            {"Flamenco", 17, 10, 6, 3, 0},
+            {"Reggaeton", 23, 2, 7, 6, 0},
+            {"Dembow", 23, 3, 3, 6, 0},
+            {"Eurodance", 21, 0, 1, 5, 0},
+            {"Raise the Roof", 21, 15, 0, 5, 0},
+            {"Sprinkler", 22, 12, 2, 1, 0},
+            {"Cabbage Patch", 18, 9, 0, 1, 0},
+            {"Cupid Shuffle", 22, 5, 9, 1, 0},
+            {"Electric Slide", 18, 5, 9, 0, 0}
     };
 
     public static final int COUNT = D.length;
@@ -120,6 +154,51 @@ public final class Dances {
                 p[7] = .2f;
                 p[10] = -.2f;
             }
+            case 12 -> {
+                p[5] = -1.55f + .2f * q;
+                p[8] = -2.7f;
+                p[9] = .9f;
+            }
+            case 13 -> {
+                p[5] = -.2f - 2.5f * pos(h);
+                p[7] = .5f * pos(h);
+                p[8] = -.2f - 2.5f * pos(-h);
+                p[10] = -.5f * pos(-h);
+            }
+            case 14 -> {
+                int k = ((int) Math.floor(ph / (Math.PI * 2))) & 3;
+                if (k == 0) {
+                    p[5] = -3.0f;
+                    p[7] = .6f;
+                    p[8] = -3.0f;
+                    p[10] = -.6f;
+                } else if (k == 1) {
+                    p[5] = -2.4f;
+                    p[6] = -1.1f;
+                    p[8] = -2.4f;
+                    p[9] = 1.1f;
+                } else if (k == 2) {
+                    p[5] = -2.2f;
+                    p[6] = -.8f;
+                    p[8] = -.5f;
+                } else {
+                    p[5] = -3.1f;
+                    p[7] = -.1f;
+                    p[8] = -3.1f;
+                    p[10] = .1f;
+                }
+            }
+            case 15 -> {
+                p[5] = -2.0f - .7f * q;
+                p[8] = -2.0f - .7f * q;
+                p[7] = .1f;
+                p[10] = -.1f;
+            }
+            case 16 -> {
+                p[5] = -2.0f + .9f * q;
+                p[6] = -.5f;
+                p[8] = -.2f;
+            }
             default -> {
                 p[5] = .5f;
                 p[8] = .5f;
@@ -164,6 +243,18 @@ public final class Dances {
                 p[14] = -pos(-w) * .2f;
                 p[15] = Math.abs(w) * .03f;
             }
+            case 8 -> {
+                p[11] = -1.4f * pos(u);
+                p[13] = -1.4f * pos(-u);
+                p[4] -= .1f;
+                p[15] = -.25f;
+            }
+            case 9 -> {
+                p[12] = u * .5f;
+                p[14] = u * .5f;
+                p[11] = .3f * q;
+                p[15] = Math.abs(q) * .02f;
+            }
             default -> {
                 p[11] = u * .35f;
                 p[13] = -u * .35f;
@@ -183,6 +274,14 @@ public final class Dances {
             case 5 -> {
                 p[0] += .25f * q;
                 p[3] += .15f * u;
+            }
+            case 6 -> {
+                p[3] += .4f * u;
+                p[4] += .15f * (float) Math.cos(ph);
+            }
+            case 7 -> {
+                p[1] = .5f * sn(ph * 4);
+                p[3] += .2f * u;
             }
             default -> {
             }

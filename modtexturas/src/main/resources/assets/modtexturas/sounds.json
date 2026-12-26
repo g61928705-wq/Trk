@@ -118,5 +118,85 @@
     "stream": true
    }
   ]
+ },
+ "danca.disco": {
+  "sounds": [
+   {
+    "name": "modtexturas:danca/disco",
+    "stream": true
+   }
+  ]
+ },
+ "danca.polka": {
+  "sounds": [
+   {
+    "name": "modtexturas:danca/polka",
+    "stream": true
+   }
+  ]
+ },
+ "danca.salsa": {
+  "sounds": [
+   {
+    "name": "modtexturas:danca/salsa",
+    "stream": true
+   }
+  ]
+ },
+ "danca.pop": {
+  "sounds": [
+   {
+    "name": "modtexturas:danca/pop",
+    "stream": true
+   }
+  ]
+ },
+ "danca.bhangra": {
+  "sounds": [
+   {
+    "name": "modtexturas:danca/bhangra",
+    "stream": true
+   }
+  ]
+ },
+ "danca.swing": {
+  "sounds": [
+   {
+    "name": "modtexturas:danca/swing",
+    "stream": true
+   }
+  ]
+ },
+ "danca.euro": {
+  "sounds": [
+   {
+    "name": "modtexturas:danca/euro",
+    "stream": true
+   }
+  ]
+ },
+ "danca.hiphop": {
+  "sounds": [
+   {
+    "name": "modtexturas:danca/hiphop",
+    "stream": true
+   }
+  ]
+ },
+ "danca.reggaeton": {
+  "sounds": [
+   {
+    "name": "modtexturas:danca/reggaeton",
+    "stream": true
+   }
+  ]
+ },
+ "danca.folk": {
+  "sounds": [
+   {
+    "name": "modtexturas:danca/folk",
+    "stream": true
+   }
+  ]
  }
 }
