@@ -35,9 +35,27 @@ public final class Emotes {
 
     private net.minecraft.client.resources.sounds.SoundInstance music;
 
+    private boolean ext;
+    private long extBase;
+    private float extPos;
+
+    private boolean useExt() {
+        return Util.I.b("danSrc") == 1 && ExtMusic.available();
+    }
+
     private void startMusic(Minecraft mc) {
         stopMusic(mc);
         int d = cur - NAMES.length;
+        ext = false;
+        if (d >= 0 && Util.I.b("danSrc") == 1) {
+            if (ExtMusic.available()) {
+                ext = true;
+                ExtMusic.ensurePlaying();
+                extPos = -1;
+                return;
+            }
+            if (mc.player != null) mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal("Mod Música não encontrado: usando a música do mod.").withStyle(net.minecraft.ChatFormatting.YELLOW), true);
+        }
         if (d < 0 || Util.I.b("danMusic") != 1) return;
         float vol = new float[]{.25f, .5f, .75f, 1f}[Math.min(3, Util.I.b("danVol"))];
         music = net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(Compat.danceSound(Dances.STYLE[Dances.style(d)]), 1f, vol);
@@ -88,6 +106,14 @@ public final class Emotes {
             return;
         }
         if (music != null && !mc.getSoundManager().isActive(music)) startMusic(mc);
+        if (ext) {
+            float pp = ExtMusic.position();
+            long now = System.nanoTime();
+            if (extPos < 0 || Math.abs(extPos + (now - extBase) / 1e9f - pp) > .12f) {
+                extPos = pp;
+                extBase = now;
+            }
+        }
         var o = mc.options;
         boolean moved = o.keyUp.isDown() || o.keyDown.isDown() || o.keyLeft.isDown() || o.keyRight.isDown()
                 || o.keyJump.isDown() || o.keyShift.isDown() || o.keyAttack.isDown() || o.keyUse.isDown();
@@ -140,6 +166,29 @@ public final class Emotes {
         Compat.overlay(hm);
     }
 
+    private float[] manualBpm = {0, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180};
+
+    private void dancePose(int d, float s, float[] p) {
+        if (!ext) {
+            Dances.pose(d, s, p);
+            return;
+        }
+        float t = extPos + (System.nanoTime() - extBase) / 1e9f;
+        int mb = Math.min(Util.I.b("danBpm"), manualBpm.length - 1);
+        float bpm = 0f, off = 0f;
+        if (mb > 0) bpm = manualBpm[mb];
+        float[] r = BeatAnalyzer.get(ExtMusic.path());
+        if (r != null && !Float.isNaN(r[0])) {
+            if (mb == 0) bpm = r[0];
+            off = r[1];
+        }
+        if (extPos < 0 || bpm <= 0) {
+            Dances.pose(d, s, p);
+            return;
+        }
+        Dances.pose(d, t, p, bpm, off);
+    }
+
     private static float sn(double v) {
         return (float) Math.sin(v);
     }
@@ -150,7 +199,7 @@ public final class Emotes {
      */
     private static void pose(int id, float s, float[] p) {
         if (id >= NAMES.length) {
-            Dances.pose(id - NAMES.length, s, p);
+            I.dancePose(id - NAMES.length, s, p);
             return;
         }
         float a, b, c;

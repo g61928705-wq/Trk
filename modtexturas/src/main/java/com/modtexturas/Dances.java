@@ -83,9 +83,15 @@ public final class Dances {
 
     /** Mesmo vetor de Emotes.pose (0 cabeca XYZ, 3 corpo Y, 4 corpo X, 5-7 braco D, 8-10 braco E, 11-14 pernas, 15 pulo). */
     public static void pose(int i, float s, float[] p) {
+        pose(i, s, p, 0f, 0f);
+    }
+
+    /** bpm > 0: segue a batida de uma musica (s = posicao da musica, off = segundo da 1a batida). */
+    public static void pose(int i, float s, float[] p, float bpm, float off) {
         Object[] d = D[i];
         int st = (Integer) d[1], arm = (Integer) d[2], leg = (Integer) d[3], body = (Integer) d[4];
-        double ph = s * BPM[st] / 60.0 * Math.PI * 2.0 * ((Integer) d[5] == 1 ? 2 : 1);
+        double rate = bpm > 0 ? bpm : BPM[st];
+        double ph = (s - (bpm > 0 ? off : 0)) * rate / 60.0 * Math.PI * 2.0 * ((Integer) d[5] == 1 && bpm <= 0 ? 2 : 1);
         float u = sn(ph), v = sn(ph + Math.PI), q = sn(ph * 2), h = sn(ph * 0.5);
         switch (arm) {
             case 0 -> {

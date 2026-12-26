@@ -186,7 +186,9 @@ public final class Util {
                     new Opt("recDl", "Copiar pra pasta Download ao parar", null, 1),
                     new Opt("recHud", "Mostrar REC na tela", null, 1)},
             {new Opt("danMusic", "Música de fundo nas danças", null, 1),
-                    new Opt("danVol", "Volume da música", new String[]{"25%", "50%", "75%", "100%"}, 2)}
+                    new Opt("danVol", "Volume da música", new String[]{"25%", "50%", "75%", "100%"}, 2),
+                    new Opt("danSrc", "Música das danças", new String[]{"Do mod (original)", "Mod Música (as suas)"}, 0),
+                    new Opt("danBpm", "Batida (BPM)", new String[]{"Automática", "70", "80", "90", "100", "110", "120", "130", "140", "150", "160", "170", "180"}, 0)}
     };
     private static final int[] HORAS = {0, 6000, 12000, 18000, 22500};
 
