@@ -109,4 +109,8 @@ public final class Compat {
             s.accept(img.getPixelsRGBA(), img.getWidth(), img.getHeight());
         }
     }
+
+    public static net.minecraft.sounds.SoundEvent danceSound(String style) {
+        return net.minecraft.sounds.SoundEvent.createVariableRangeEvent(new net.minecraft.resources.ResourceLocation("modtexturas", "danca." + style));
+    }
 }

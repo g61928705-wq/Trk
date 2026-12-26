@@ -1,0 +1,122 @@
+{
+ "danca.funk": {
+  "sounds": [
+   {
+    "name": "modtexturas:danca/funk",
+    "stream": true
+   }
+  ]
+ },
+ "danca.forro": {
+  "sounds": [
+   {
+    "name": "modtexturas:danca/forro",
+    "stream": true
+   }
+  ]
+ },
+ "danca.samba": {
+  "sounds": [
+   {
+    "name": "modtexturas:danca/samba",
+    "stream": true
+   }
+  ]
+ },
+ "danca.axe": {
+  "sounds": [
+   {
+    "name": "modtexturas:danca/axe",
+    "stream": true
+   }
+  ]
+ },
+ "danca.brega": {
+  "sounds": [
+   {
+    "name": "modtexturas:danca/brega",
+    "stream": true
+   }
+  ]
+ },
+ "danca.pagode": {
+  "sounds": [
+   {
+    "name": "modtexturas:danca/pagode",
+    "stream": true
+   }
+  ]
+ },
+ "danca.carimbo": {
+  "sounds": [
+   {
+    "name": "modtexturas:danca/carimbo",
+    "stream": true
+   }
+  ]
+ },
+ "danca.frevo": {
+  "sounds": [
+   {
+    "name": "modtexturas:danca/frevo",
+    "stream": true
+   }
+  ]
+ },
+ "danca.sertanejo": {
+  "sounds": [
+   {
+    "name": "modtexturas:danca/sertanejo",
+    "stream": true
+   }
+  ]
+ },
+ "danca.capoeira": {
+  "sounds": [
+   {
+    "name": "modtexturas:danca/capoeira",
+    "stream": true
+   }
+  ]
+ },
+ "danca.eletro": {
+  "sounds": [
+   {
+    "name": "modtexturas:danca/eletro",
+    "stream": true
+   }
+  ]
+ },
+ "danca.chip": {
+  "sounds": [
+   {
+    "name": "modtexturas:danca/chip",
+    "stream": true
+   }
+  ]
+ },
+ "danca.trap": {
+  "sounds": [
+   {
+    "name": "modtexturas:danca/trap",
+    "stream": true
+   }
+  ]
+ },
+ "danca.reggae": {
+  "sounds": [
+   {
+    "name": "modtexturas:danca/reggae",
+    "stream": true
+   }
+  ]
+ },
+ "danca.techno": {
+  "sounds": [
+   {
+    "name": "modtexturas:danca/techno",
+    "stream": true
+   }
+  ]
+ }
+}

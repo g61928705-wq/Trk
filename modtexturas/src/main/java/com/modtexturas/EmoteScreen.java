@@ -38,10 +38,10 @@ public class EmoteScreen extends Screen {
         cols = Math.max(1, Math.min(4, (width - 40) / (bw + gap)));
         int rows = Math.max(1, (height - 110) / (bh + gap));
         int per = Math.min(cols * rows, 64);
-        int pages = (Emotes.NAMES.length + per - 1) / per;
+        int pages = (Emotes.ALL.length + per - 1) / per;
         if (page >= pages) page = 0;
         int gridW = cols * (bw + gap) - gap;
-        int usedRows = Math.min(rows, (Math.min(per, Emotes.NAMES.length) + cols - 1) / cols);
+        int usedRows = Math.min(rows, (Math.min(per, Emotes.ALL.length) + cols - 1) / cols);
         int gridH = usedRows * (bh + gap) - gap;
         pw = gridW + 28;
         ph = gridH + 90;
@@ -51,7 +51,7 @@ public class EmoteScreen extends Screen {
         shown = 0;
         for (int i = 0; i < per; i++) {
             int id = firstId + i;
-            if (id >= Emotes.NAMES.length) break;
+            if (id >= Emotes.ALL.length) break;
             int cx = px + 14 + (i % cols) * (bw + gap), cy = py + 38 + (i / cols) * (bh + gap);
             rx[i] = cx;
             ry[i] = cy;
@@ -138,7 +138,7 @@ public class EmoteScreen extends Screen {
                 g.fill(x, y, x + bw, y + 1, al(ac, (int) (hv * 0x80)));
                 g.fill(x, y + bh - 1, x + bw, y + bh, al(ac, (int) (hv * 0x80)));
             }
-            String n = Emotes.NAMES[firstId + i];
+            String n = Emotes.ALL[firstId + i];
             boolean cur = Emotes.I.active() && Emotes.I.current() == firstId + i;
             g.drawString(font, n, x + 8 + (int) (hv * 2), y + (bh - 8) / 2 + 1, al(cur ? ac : 0xFFFFFF, (int) (255 * e)));
             if (cur) g.drawString(font, ">", x + bw - 12, y + (bh - 8) / 2 + 1, ac);

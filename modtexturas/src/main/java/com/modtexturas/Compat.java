@@ -102,4 +102,8 @@ public final class Compat {
             }
         });
     }
+
+    public static net.minecraft.sounds.SoundEvent danceSound(String style) {
+        return net.minecraft.sounds.SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("modtexturas", "danca." + style));
+    }
 }

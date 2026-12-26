@@ -25,6 +25,30 @@ public final class Emotes {
             "Nadar", "Bateria", "Torcida", "Pose ninja", "Vitória"
     };
 
+    /** Todas as emotes: as 50 primeiras + as 50 dancas com musica. */
+    public static final String[] ALL = new String[NAMES.length + Dances.COUNT];
+
+    static {
+        System.arraycopy(NAMES, 0, ALL, 0, NAMES.length);
+        for (int i = 0; i < Dances.COUNT; i++) ALL[NAMES.length + i] = "\u266B " + Dances.name(i);
+    }
+
+    private net.minecraft.client.resources.sounds.SoundInstance music;
+
+    private void startMusic(Minecraft mc) {
+        stopMusic(mc);
+        int d = cur - NAMES.length;
+        if (d < 0 || Util.I.b("danMusic") != 1) return;
+        float vol = new float[]{.25f, .5f, .75f, 1f}[Math.min(3, Util.I.b("danVol"))];
+        music = net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(Compat.danceSound(Dances.STYLE[Dances.style(d)]), 1f, vol);
+        mc.getSoundManager().play(music);
+    }
+
+    private void stopMusic(Minecraft mc) {
+        if (music != null) mc.getSoundManager().stop(music);
+        music = null;
+    }
+
     private static final float[] POSE = new float[16];
     private int cur = -1;
     private long start;
@@ -45,12 +69,14 @@ public final class Emotes {
         cur = id;
         start = System.nanoTime();
         mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+        startMusic(mc);
     }
 
     public void stop() {
         if (cur < 0) return;
         cur = -1;
         Minecraft mc = Minecraft.getInstance();
+        stopMusic(mc);
         if (oldCam != null) mc.options.setCameraType(oldCam);
     }
 
@@ -58,8 +84,10 @@ public final class Emotes {
         if (cur < 0) return;
         if (mc.player == null || mc.level == null || !mc.player.isAlive()) {
             cur = -1;
+            stopMusic(mc);
             return;
         }
+        if (music != null && !mc.getSoundManager().isActive(music)) startMusic(mc);
         var o = mc.options;
         boolean moved = o.keyUp.isDown() || o.keyDown.isDown() || o.keyLeft.isDown() || o.keyRight.isDown()
                 || o.keyJump.isDown() || o.keyShift.isDown() || o.keyAttack.isDown() || o.keyUse.isDown();
@@ -121,6 +149,10 @@ public final class Emotes {
      * 11 perna D X, 12 perna D Z, 13 perna E X, 14 perna E Z, 15 pulo (blocos).
      */
     private static void pose(int id, float s, float[] p) {
+        if (id >= NAMES.length) {
+            Dances.pose(id - NAMES.length, s, p);
+            return;
+        }
         float a, b, c;
         switch (id) {
             case 0 -> { // Frio

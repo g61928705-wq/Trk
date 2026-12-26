@@ -138,7 +138,7 @@ public final class Util {
         }
     }
 
-    public static final String[] BOX_TABS = {"Alvo", "Anel", "Inventário", "Clima e hora", "Abates", "Paisagem", "Cosméticos", "3D Real", "Mão 3D", "Gravar tela"};
+    public static final String[] BOX_TABS = {"Alvo", "Anel", "Inventário", "Clima e hora", "Abates", "Paisagem", "Cosméticos", "3D Real", "Mão 3D", "Gravar tela", "Danças"};
     public static final Opt[][] BOX = {
             {new Opt("alvo", "HUD do alvo", null, 0),
                     new Opt("alvoPos", "Posição", new String[]{"Acima da mira", "Abaixo da mira", "Topo da tela"}, 0),
@@ -184,7 +184,9 @@ public final class Util {
                     new Opt("recScale", "Tamanho do vídeo", Recorder.SCALE_N, 0),
                     new Opt("recQ", "Qualidade", Recorder.Q_N, 1),
                     new Opt("recDl", "Copiar pra pasta Download ao parar", null, 1),
-                    new Opt("recHud", "Mostrar REC na tela", null, 1)}
+                    new Opt("recHud", "Mostrar REC na tela", null, 1)},
+            {new Opt("danMusic", "Música de fundo nas danças", null, 1),
+                    new Opt("danVol", "Volume da música", new String[]{"25%", "50%", "75%", "100%"}, 2)}
     };
     private static final int[] HORAS = {0, 6000, 12000, 18000, 22500};
 
