@@ -10,7 +10,7 @@ import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.renderer.block.model.ItemTransforms;
+import net.minecraft.world.item.ItemDisplayContext;
 
 /** Desenha os cosmeticos 3D no corpo do jogador local. */
 public class CosmLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
@@ -31,7 +31,7 @@ public class CosmLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abs
         if (pl != mc.player) return;
         Cosmetics3D.I.render(getParentModel(), ps, (key, slot, left, pose) ->
                 mc.getItemRenderer().renderStatic(pl, Cosmetics3D.stack(key),
-                        slot == 3 ? (left ? ItemTransforms.TransformType.THIRD_PERSON_LEFT_HAND : ItemTransforms.TransformType.THIRD_PERSON_RIGHT_HAND) : ItemTransforms.TransformType.HEAD,
+                        slot == 3 ? (left ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND) : ItemDisplayContext.HEAD,
                         left, pose, buf, pl.level, light, OverlayTexture.NO_OVERLAY, pl.getId()));
     }
 }
