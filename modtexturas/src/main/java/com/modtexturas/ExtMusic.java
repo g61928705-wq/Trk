@@ -9,7 +9,7 @@ final class ExtMusic {
     }
 
     private static Object inst;
-    private static Method mActive, mPaused, mToggle, mRandom, mPath, mPos, mLen;
+    private static Method mActive, mPaused, mToggle, mRandom, mPath, mPos, mLen, mSeek;
     private static boolean tried, ok;
 
     private static boolean init() {
@@ -25,6 +25,7 @@ final class ExtMusic {
             mPath = c.getMethod("getCurrentPath");
             mPos = c.getMethod("getPositionSeconds");
             mLen = c.getMethod("getLengthSeconds");
+            mSeek = c.getMethod("seek", float.class);
             ok = true;
         } catch (Throwable t) {
             ok = false;
@@ -78,6 +79,13 @@ final class ExtMusic {
             return ((Number) v).floatValue();
         } catch (Throwable t) {
             return 0f;
+        }
+    }
+
+    static void seek(float sec) {
+        try {
+            if (init()) mSeek.invoke(inst, sec);
+        } catch (Throwable ignored) {
         }
     }
 }

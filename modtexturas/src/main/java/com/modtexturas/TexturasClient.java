@@ -35,7 +35,7 @@ public class TexturasClient implements ClientModInitializer {
             }
             Emotes.I.tick(client);
             while (open.consumeClick()) {
-                if (client.screen == null) client.setScreen(new TexturasScreen());
+                if (client.screen == null) client.setScreen(new ModulosScreen());
             }
             Variantes.I.tick(client);
             Util.I.tick(client);

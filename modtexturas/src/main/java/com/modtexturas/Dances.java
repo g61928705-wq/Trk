@@ -60,11 +60,18 @@ public final class Dances {
             {"Sprinkler", 22, 12, 2, 1, 0},
             {"Cabbage Patch", 18, 9, 0, 1, 0},
             {"Cupid Shuffle", 22, 5, 9, 1, 0},
+            {"Passinho do Jamal", 0, 3, 2, 1, 0},
             {"Dab Alternado (do vídeo)", 22, 17, 3, 6, 0},
             {"Dab Rápido (do vídeo)", 22, 17, 1, 5, 1}
     };
 
     public static final int COUNT = D.length;
+
+    /** Trecho da musica (segundos) que toca nessa danca com o Mod Musica; null = a musica toda. */
+    public static float[] segment(int i) {
+        if ("Passinho do Jamal".equals(D[i][0])) return new float[]{110f, 142f}; // 1:50 ate 2:22
+        return null;
+    }
 
     public static String name(int i) {
         return (String) D[i][0];

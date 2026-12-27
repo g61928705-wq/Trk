@@ -35,6 +35,12 @@ public final class Emotes {
 
     private net.minecraft.client.resources.sounds.SoundInstance music;
 
+    private long segAt;
+
+    private static long now0() {
+        return System.currentTimeMillis();
+    }
+
     private boolean ext;
     private long extBase;
     private float extPos;
@@ -52,6 +58,8 @@ public final class Emotes {
                 ext = true;
                 ExtMusic.ensurePlaying();
                 extPos = -1;
+                float[] sg = Dances.segment(d);
+                if (sg != null) ExtMusic.seek(sg[0]);
                 return;
             }
             if (mc.player != null) mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal("Mod Música não encontrado: usando a música do mod.").withStyle(net.minecraft.ChatFormatting.YELLOW), true);
@@ -108,6 +116,12 @@ public final class Emotes {
         if (music != null && !mc.getSoundManager().isActive(music)) startMusic(mc);
         if (ext) {
             float pp = ExtMusic.position();
+            float[] sg = Dances.segment(cur - NAMES.length);
+            if (sg != null && (pp >= sg[1] || pp < sg[0] - 1.5f) && now0() - segAt > 800) {
+                segAt = now0();
+                ExtMusic.seek(sg[0]);
+                extPos = -1;
+            }
             long now = System.nanoTime();
             if (extPos < 0 || Math.abs(extPos + (now - extBase) / 1e9f - pp) > .12f) {
                 extPos = pp;
