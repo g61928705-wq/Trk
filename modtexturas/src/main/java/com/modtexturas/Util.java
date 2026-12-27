@@ -93,6 +93,7 @@ public final class Util {
             new F("chunk", 0, "Chunk", "Em qual chunk você está e a posição dentro dele."),
             new F("bioma", 0, "Bioma", "O nome do bioma onde você está."),
             new F("perigo", 0, "Monstros por perto", "Quantos monstros estão a até 12 blocos e o mais próximo."),
+            new F("hitbox", 1, "Hitbox dos jogadores", "Mostra as caixas de acerto (igual F3+B do jogo, mas num botão). Só visual."),
             new F("combo", 0, "Combo", "Golpes seguidos sem levar dano."),
             new F("teclas", 0, "Teclas (WASD)", "Mostra W A S D e pulo apertados."),
             new F("satur", 0, "Saturação", "A saturação escondida da fome."),
@@ -608,6 +609,7 @@ public final class Util {
             mc.options.fov().set(fov);
         }
         if (is("semBobbing") && mc.options.bobView().get()) mc.options.bobView().set(false);
+        hitboxSync(mc);
         if (is("particulas")) particlesMin(mc);
         if (is("fpsLivre") && mc.options.framerateLimit().get() != 260) mc.options.framerateLimit().set(260);
         if (is("vsync") && mc.options.enableVsync().get()) mc.options.enableVsync().set(false);
@@ -864,6 +866,26 @@ public final class Util {
     }
 
     /** Numero com uma casa decimal, sem String.format (que e lento e muda com o idioma). */
+    private boolean hbOn, hbWarned;
+
+    /** Liga/desliga as hitboxes do proprio jogo (F3+B), por reflexao pra servir em todas as versoes. */
+    private void hitboxSync(Minecraft mc) {
+        boolean want = is("hitbox");
+        if (want == hbOn) return;
+        try {
+            Object d = mc.getEntityRenderDispatcher();
+            java.lang.reflect.Method m = d.getClass().getMethod("setRenderHitBoxes", boolean.class);
+            m.invoke(d, want);
+            hbOn = want;
+        } catch (Throwable t) {
+            hbOn = want;
+            if (want && !hbWarned && mc.player != null) {
+                hbWarned = true;
+                mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal("Nesta versão use F3+B pras hitboxes."), false);
+            }
+        }
+    }
+
     private static String tenth(float v) {
         int r = Math.round(Math.abs(v) * 10f);
         return (v < 0 && r != 0 ? "-" : "") + (r / 10) + "." + (r % 10);
