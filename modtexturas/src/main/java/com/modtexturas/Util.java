@@ -93,6 +93,14 @@ public final class Util {
             new F("chunk", 0, "Chunk", "Em qual chunk você está e a posição dentro dele."),
             new F("bioma", 0, "Bioma", "O nome do bioma onde você está."),
             new F("perigo", 0, "Monstros por perto", "Quantos monstros estão a até 12 blocos e o mais próximo."),
+            new F("combo", 0, "Combo", "Golpes seguidos sem levar dano."),
+            new F("teclas", 0, "Teclas (WASD)", "Mostra W A S D e pulo apertados."),
+            new F("satur", 0, "Saturação", "A saturação escondida da fome."),
+            new F("tnt", 0, "Timer de TNT", "Segundos que faltam pro TNT aceso mais perto explodir."),
+            new F("hitmarker", 0, "Marcador de acerto", "Um X no centro da mira quando você acerta (vermelho ao matar)."),
+            new F("grafico", 0, "Gráfico de desempenho", "Gráfico do tempo de cada quadro, FPS médio e 1% low."),
+            new F("ilha", 0, "Ilha da música", "Pílula no topo com a música do Mod Música e a barra de progresso."),
+            new F("servOcultar", 0, "Esconder endereço do servidor", "Troca o endereço do servidor por ••• (bom pra gravar vídeo)."),
             // ---- Visao
             new F("noturna", 1, "Visão noturna", "Enxerga no escuro (só visual, só no seu jogo)."),
             new F("zoom", 1, "Zoom", "Segure a tecla C para aproximar. Toque em - e + para o zoom."),
@@ -235,6 +243,14 @@ public final class Util {
     private long biomeAt, perigoAt, quedaAt;
     private String biomeTxt = "";
     private int perigoN, perigoD;
+    private int combo, lastTgtHurt, tntF = -1;
+    private long tntAt;
+    private long comboAt, hitAt;
+    private boolean hitKill;
+    private net.minecraft.world.entity.Entity lastTgt;
+    private long lastNano;
+    private final float[] ft = new float[90];
+    private int ftN;
     private boolean wasRain;
 
     public static KeyMapping K_ZOOM, K_HIDE, K_SNEAK, K_WALK, K_ATK, K_USE, K_MARK, K_COPY, K_CHAT;
@@ -883,6 +899,86 @@ public final class Util {
             while (!clickR.isEmpty() && now - clickR.peekFirst() > 1000) clickR.pollFirst();
         }
 
+        // combo / marcador de acerto
+        if (is("combo") || is("hitmarker")) {
+            if (mc.crosshairPickEntity instanceof LivingEntity tg && tg != p) {
+                if (tg != lastTgt) {
+                    lastTgt = tg;
+                    lastTgtHurt = tg.hurtTime;
+                }
+                if (tg.hurtTime > lastTgtHurt && tg.hurtTime >= 7) {
+                    combo++;
+                    comboAt = now;
+                    hitAt = now;
+                    hitKill = tg.getHealth() <= 0f;
+                }
+                lastTgtHurt = tg.hurtTime;
+            } else {
+                lastTgt = null;
+            }
+            if (p.hurtTime >= 8 || now - comboAt > 3000) combo = 0;
+        }
+        if (is("hitmarker") && now - hitAt < 300) {
+            int cx = g.guiWidth() / 2, cy = g.guiHeight() / 2;
+            int col = hitKill ? 0xFFFF3030 : 0xFFFFFFFF;
+            for (int i = 3; i < 8; i++) {
+                g.fill(cx + i, cy + i, cx + i + 1, cy + i + 1, col);
+                g.fill(cx - i - 1, cy + i, cx - i, cy + i + 1, col);
+                g.fill(cx + i, cy - i - 1, cx + i + 1, cy - i, col);
+                g.fill(cx - i - 1, cy - i - 1, cx - i, cy - i, col);
+            }
+        }
+        // grafico de desempenho
+        if (is("grafico")) {
+            long nn = System.nanoTime();
+            if (lastNano != 0) {
+                float ms = (nn - lastNano) / 1e6f;
+                System.arraycopy(ft, 1, ft, 0, ft.length - 1);
+                ft[ft.length - 1] = ms;
+                if (ftN < ft.length) ftN++;
+            }
+            lastNano = nn;
+            if (ftN > 10) {
+                float[] srt = java.util.Arrays.copyOfRange(ft, ft.length - ftN, ft.length);
+                float sum = 0;
+                for (float v : srt) sum += v;
+                java.util.Arrays.sort(srt);
+                float worst = srt[Math.max(0, (int) (srt.length * 0.99f) - 1)];
+                int gx = 6, gy = g.guiHeight() - 50, gw = ft.length, gh = 30;
+                g.fill(gx - 2, gy - 12, gx + gw + 2, gy + gh + 2, 0x80000000);
+                g.drawString(mc.font, "FPS " + Math.round(1000f * srt.length / Math.max(1f, sum)) + " | 1% low " + Math.round(1000f / Math.max(1f, worst)), gx, gy - 10, 0xFFFFFFFF, true);
+                for (int i = 0; i < ftN; i++) {
+                    float v = ft[ft.length - ftN + i];
+                    int h = Math.min(gh, Math.round(v * 1.2f));
+                    int c = v < 17f ? 0xFF55FF55 : v < 34f ? 0xFFFFD34D : 0xFFFF5555;
+                    g.fill(gx + ft.length - ftN + i, gy + gh - h, gx + ft.length - ftN + i + 1, gy + gh, c);
+                }
+            }
+        }
+        // ilha da musica (Mod Musica)
+        if (is("ilha") && ExtMusic.available() && ExtMusic.playing()) {
+            java.nio.file.Path mp = ExtMusic.path();
+            if (mp != null) {
+                String nm = String.valueOf(mp.getFileName());
+                int dot = nm.lastIndexOf('.');
+                if (dot > 0) nm = nm.substring(0, dot);
+                if (nm.length() > 34) nm = nm.substring(0, 33) + "…";
+                int w = Math.max(90, mc.font.width(nm) + 36), x0 = (g.guiWidth() - w) / 2, y0 = 4;
+                g.fill(x0 + 2, y0, x0 + w - 2, y0 + 20, 0xE0000000);
+                g.fill(x0, y0 + 2, x0 + w, y0 + 18, 0xE0000000);
+                g.fill(x0 + 1, y0 + 1, x0 + w - 1, y0 + 19, 0xE0000000);
+                g.drawString(mc.font, "♫", x0 + 8, y0 + 4, 0xFF4DE0C8, false);
+                g.drawString(mc.font, nm, x0 + 22, y0 + 4, 0xFFFFFFFF, false);
+                float len = ExtMusic.length();
+                if (len > 1f) {
+                    int bw = w - 24;
+                    int pr = Math.round(bw * Math.min(1f, ExtMusic.position() / len));
+                    g.fill(x0 + 12, y0 + 15, x0 + 12 + bw, y0 + 16, 0x60FFFFFF);
+                    g.fill(x0 + 12, y0 + 15, x0 + 12 + pr, y0 + 16, 0xFF4DE0C8);
+                }
+            }
+        }
+
         List<String> lines = new ArrayList<>();
         List<Integer> cols = new ArrayList<>();
         List<String> ids = new ArrayList<>();
@@ -927,7 +1023,7 @@ public final class Util {
         }
         if (is("servidor")) {
             ServerData sd = mc.getCurrentServer();
-            add(lines, cols, ids, "servidor", sd == null ? "Um jogador" : String.valueOf(sd.ip), 0xFFE2E2E2);
+            add(lines, cols, ids, "servidor", is("servOcultar") ? "Servidor •••••" : sd == null ? "Um jogador" : String.valueOf(sd.ip), 0xFFE2E2E2);
         }
         if (is("sessao")) add(lines, cols, ids, "sessao", "Jogando há " + ((now - sessionStart) / 60000L) + " min", 0xFFE2E2E2);
         if (is("dia")) add(lines, cols, ids, "dia", "Dia " + (mc.level.getDayTime() / 24000L + 1), 0xFFFFE9A0);
@@ -1004,6 +1100,28 @@ public final class Util {
             }
             if (perigoN > 0) add(lines, cols, ids, "perigo", "Monstros " + perigoN + " (a " + perigoD + "m)", 0xFFFF6060);
         }
+        if (is("combo") && combo > 0) add(lines, cols, ids, "combo", "Combo x" + combo, 0xFFFFAA33);
+        if (is("teclas")) {
+            var o = mc.options;
+            add(lines, cols, ids, "teclas", (o.keyUp.isDown() ? "[W]" : " W ") + (o.keyLeft.isDown() ? "[A]" : " A ") + (o.keyDown.isDown() ? "[S]" : " S ")
+                    + (o.keyRight.isDown() ? "[D]" : " D ") + (o.keyJump.isDown() ? "[_]" : " _ "), 0xFFFFFFFF);
+        }
+        if (is("satur")) add(lines, cols, ids, "satur", "Saturação " + tenth(p.getFoodData().getSaturationLevel()), 0xFFFFD34D);
+        if (is("tnt")) {
+            if (now - tntAt > 100) {
+                tntAt = now;
+                tntF = -1;
+                double bd = 1e9;
+                for (net.minecraft.world.entity.item.PrimedTnt t : mc.level.getEntitiesOfClass(net.minecraft.world.entity.item.PrimedTnt.class, p.getBoundingBox().inflate(32))) {
+                    double d = t.distanceTo(p);
+                    if (d < bd) {
+                        bd = d;
+                        tntF = t.getFuse();
+                    }
+                }
+            }
+            if (tntF >= 0) add(lines, cols, ids, "tnt", "TNT " + tenth(tntF / 20f) + "s", tntF < 40 ? 0xFFFF5555 : 0xFFFFD34D);
+        }
         if (is("morte") && deathText != null) add(lines, cols, ids, "morte", "Morte: " + deathText, 0xFFFF8080);
         if (is("efeitos")) {
             for (MobEffectInstance e : p.getActiveEffects()) {
@@ -1048,7 +1166,8 @@ public final class Util {
             {"recarga", "Recarga"}, {"mirabloco", "Bloco mirado"}, {"miramob", "Mob mirado"}, {"marcas", "Locais"},
             {"morte", "Local da morte"}, {"efeitos", "Efeitos"}, {"armadura", "Armadura"}, {"mao", "Item na mão"},
             {"contadores", "Contadores"}, {"alvo", "HUD do alvo"}, {"inv", "Inventário"},
-            {"nether", "Nether/Overworld"}, {"chunk", "Chunk"}, {"bioma", "Bioma"}, {"perigo", "Monstros perto"}};
+            {"nether", "Nether/Overworld"}, {"chunk", "Chunk"}, {"bioma", "Bioma"}, {"perigo", "Monstros perto"},
+            {"combo", "Combo"}, {"teclas", "Teclas"}, {"satur", "Saturação"}, {"tnt", "TNT"}};
 
     public static String helName(String id) {
         for (String[] h : HEL) if (h[0].equals(id)) return h[1];
@@ -1110,7 +1229,8 @@ public final class Util {
             {"sessao", "Jogando há 42 min", 0xFFE2E2E2}, {"dia", "Dia 7", 0xFFFFE9A0}, {"luz", "Luz 12", 0xFFFFFFFF},
             {"recarga", "Ataque 100%", 0xFF55FF55}, {"mirabloco", "Bloco: Pedra", 0xFFFFFFFF}, {"miramob", "Zumbi 20/20", 0xFFFF8080},
             {"marcas", "Casa ↑ 120m", 0xFF7FFFD4}, {"morte", "Morte: 10 64 -20", 0xFFFF8080},
-            {"nether", "Nether XZ 15 -38", 0xFFFFB0B0}, {"chunk", "Chunk 7 -19 (8,3)", 0xFFE2E2E2}, {"bioma", "Bioma plains", 0xFFB0FFB0}, {"perigo", "Monstros 3 (a 7m)", 0xFFFF6060}};
+            {"nether", "Nether XZ 15 -38", 0xFFFFB0B0}, {"chunk", "Chunk 7 -19 (8,3)", 0xFFE2E2E2}, {"bioma", "Bioma plains", 0xFFB0FFB0}, {"perigo", "Monstros 3 (a 7m)", 0xFFFF6060},
+            {"combo", "Combo x5", 0xFFFFAA33}, {"teclas", "[W] A S D _ ", 0xFFFFFFFF}, {"satur", "Saturação 5.0", 0xFFFFD34D}, {"tnt", "TNT 2.5s", 0xFFFFD34D}};
 
     private void textEl(List<El> out, Minecraft mc, String id, List<String> ls, List<Integer> cs) {
         if (ls.isEmpty()) return;
