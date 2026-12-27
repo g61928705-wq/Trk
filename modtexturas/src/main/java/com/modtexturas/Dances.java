@@ -60,7 +60,8 @@ public final class Dances {
             {"Sprinkler", 22, 12, 2, 1, 0},
             {"Cabbage Patch", 18, 9, 0, 1, 0},
             {"Cupid Shuffle", 22, 5, 9, 1, 0},
-            {"Electric Slide", 18, 5, 9, 0, 0}
+            {"Dab Alternado (do vídeo)", 22, 17, 3, 6, 0},
+            {"Dab Rápido (do vídeo)", 22, 17, 1, 5, 1}
     };
 
     public static final int COUNT = D.length;
@@ -199,6 +200,19 @@ public final class Dances {
                 p[8] = -2.0f - .7f * q;
                 p[7] = .1f;
                 p[10] = -.1f;
+            }
+            case 17 -> {
+                // braco sobre o rosto (dab), um de cada vez, cabeca baixa inclinando
+                float r = pos(u), l = pos(-u);
+                p[5] = -.2f - 2.0f * r;
+                p[6] = .9f * r;
+                p[7] = -.3f * r;
+                p[8] = -.2f - 2.0f * l;
+                p[9] = -.9f * l;
+                p[10] = .3f * l;
+                p[0] = .35f;
+                p[2] = .3f * u;
+                p[1] = -.25f * u;
             }
             case 16 -> {
                 p[5] = -2.0f + .9f * q;
