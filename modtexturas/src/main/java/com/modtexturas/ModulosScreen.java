@@ -401,8 +401,11 @@ public class ModulosScreen extends Screen {
             if (hasToggle(m)) toggle(g, cx + cw - 32, cy + 28, on);
             else g.drawString(font, "Configurar", cx + cw - 8 - font.width("Configurar"), cy + 30, YEL);
             // descricao em 2 linhas
-            List<net.minecraft.util.FormattedCharSequence> ls = font.split(Component.literal(m.desc), cw - 44);
-            for (int k = 0; k < Math.min(2, ls.size()); k++) g.drawString(font, ls.get(k), cx + 8, cy + 27 + k * 9 - (ls.size() > 1 ? 4 : 0), wa(0xA8A8A8, (int) (255 * ease)), false);
+            String d1 = fit(m.desc, cw - 44);
+            String d2 = m.desc.length() > d1.length() ? fit(m.desc.substring(d1.length()).trim(), cw - 44) : "";
+            int dc = wa(0xA8A8A8, (int) (255 * ease));
+            g.drawString(font, d1, cx + 8, cy + 27 - (d2.isEmpty() ? 0 : 4), dc);
+            if (!d2.isEmpty()) g.drawString(font, d2, cx + 8, cy + 32, dc);
         }
         if (list.isEmpty()) g.drawString(font, "Nenhum módulo encontrado.", mainX + 12, y0 + 50, DIM);
         int by = y0 + ph - 22;
