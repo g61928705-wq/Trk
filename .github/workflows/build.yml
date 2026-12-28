@@ -52,6 +52,15 @@ jobs:
           pattern: jar-*
           merge-multiple: true
           path: jars
+      - name: Fazer a versao LEVE (sem as musicas dentro do jar)
+        run: |
+          cd jars
+          for f in *.jar; do
+            l="${f%.jar}-LEVE.jar"
+            cp "$f" "$l"
+            zip -q -d "$l" 'assets/meuplayer/musicas/*' 'assets/meuplayer/triste/*' || true
+          done
+          ls -l
       - name: Publicar os jars na aba Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -59,4 +68,4 @@ jobs:
         run: |
           ls -l jars
           gh release delete jar --yes --cleanup-tag || true
-          gh release create jar jars/*.jar --title "Meu Player (jars prontos)" --notes "Escolha o jar da sua versao do Minecraft (1.20.1, 1.21.1, 1.21.4 ou 1.21.11) e coloque na pasta mods, junto com o Fabric API."
+          gh release create jar jars/*.jar --title "Meu Player (jars prontos)" --notes "Escolha o jar da sua versao do Minecraft e coloque na pasta mods, junto com o Fabric API. Os jars com LEVE no nome nao trazem as musicas dentro (sao pequenos, bons pra launchers que ignoram arquivo grande); ponha suas musicas .ogg na pasta musicas do jogo."
