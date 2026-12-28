@@ -25,6 +25,7 @@ final class Persist {
         for (String c : cand) {
             try {
                 if (c.startsWith("/.") || c.isEmpty()) continue;
+                if ((c.startsWith("/storage") || c.startsWith("/sdcard")) && !Files.isDirectory(Paths.get("/storage/emulated/0")) && !Files.isDirectory(Paths.get("/sdcard"))) continue;
                 Path d = Paths.get(c);
                 Files.createDirectories(d);
                 if (Files.isWritable(d)) l.add(d);

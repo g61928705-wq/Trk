@@ -144,7 +144,7 @@ public final class Recorder {
                 System.getProperty("user.home", "") + "/Downloads/TrkGravacoes"};
         for (String c : cand) {
             try {
-                if (c.startsWith("/Downloads")) continue;
+                if ((c.startsWith("/storage") || c.startsWith("/sdcard")) && !Files.isDirectory(Paths.get("/storage/emulated/0")) && !Files.isDirectory(Paths.get("/sdcard"))) continue;
                 Path d = Paths.get(c);
                 Files.createDirectories(d);
                 Path t = d.resolve(f.getFileName().toString());
