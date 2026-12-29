@@ -1,0 +1,27 @@
+Mod Texturas
+Copyright (c) 2026 Trk Estudio. Todos os direitos reservados.
+All rights reserved.
+
+PT-BR
+Este software (o "Mod Texturas") e seus arquivos originais (codigo, modelos,
+sons, texturas e demais recursos criados pelo autor) sao propriedade de
+Trk Estudio. Nenhuma parte pode ser copiada, redistribuida, vendida,
+sublicenciada, modificada ou usada em outros projetos sem autorizacao previa e
+por escrito do autor. E permitido usar o mod, no jogo, para uso pessoal.
+
+EN
+This software ("Mod Texturas") and its original files (code, models, sounds,
+textures and other resources created by the author) are the property of
+Trk Estudio. No part may be copied, redistributed, sold, sublicensed, modified
+or used in other projects without the author's prior written permission.
+Personal use of the mod in the game is allowed.
+
+O SOFTWARE E FORNECIDO "COMO ESTA", SEM GARANTIA DE QUALQUER TIPO.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+
+Componentes de terceiros / Third-party components
+- SoupAPI (MIT License): ideia e referencia do ajuste de "view model".
+  Os creditos e a licenca MIT desse componente continuam validos e nao sao
+  cobertos por este aviso.
+- Fontes, bibliotecas e o Minecraft pertencem aos seus respectivos donos.
+  Minecraft e marca da Mojang/Microsoft; este mod nao e oficial.
