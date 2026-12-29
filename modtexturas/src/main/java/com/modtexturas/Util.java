@@ -147,7 +147,7 @@ public final class Util {
         }
     }
 
-    public static final String[] BOX_TABS = {"Alvo", "Anel", "Inventário", "Clima e hora", "Abates", "Paisagem", "Cosméticos", "3D Real", "Mão 3D", "Gravar tela", "Danças"};
+    public static final String[] BOX_TABS = {"Alvo", "Anel", "Inventário", "Clima e hora", "Abates", "Paisagem", "Cosméticos", "3D Real", "Mão 3D", "Gravar tela", "Danças", "Estilo do HUD", "Estilo do menu"};
     public static final Opt[][] BOX = {
             {new Opt("alvo", "HUD do alvo", null, 0),
                     new Opt("alvoPos", "Posição", new String[]{"Acima da mira", "Abaixo da mira", "Topo da tela"}, 0),
@@ -197,7 +197,17 @@ public final class Util {
             {new Opt("danMusic", "Música de fundo nas danças", null, 1),
                     new Opt("danVol", "Volume da música", new String[]{"25%", "50%", "75%", "100%"}, 2),
                     new Opt("danSrc", "Música das danças", new String[]{"Do mod (original)", "Mod Música (as suas)"}, 0),
-                    new Opt("danBpm", "Batida (BPM)", new String[]{"Automática", "70", "80", "90", "100", "110", "120", "130", "140", "150", "160", "170", "180"}, 0)}
+                    new Opt("danBpm", "Batida (BPM)", new String[]{"Automática", "70", "80", "90", "100", "110", "120", "130", "140", "150", "160", "170", "180"}, 0)},
+            {new Opt("hudSt", "Estilo global do HUD", null, 0),
+                    new Opt("hudBg", "Cor do fundo", BG_N, 0),
+                    new Opt("hudBga", "Opacidade do fundo", BGA_N, 2),
+                    new Opt("hudBd", "Borda", new String[]{"Nenhuma", "Cor do menu", "Branca"}, 0),
+                    new Opt("hudRb", "Texto arco-íris", null, 0)},
+            {new Opt("menuAcc", "Cor de destaque", new String[]{"Padrão", "Vermelho", "Ciano", "Verde", "Roxo", "Dourado", "Rosa", "Azul"}, 0),
+                    new Opt("menuRb", "Destaque arco-íris", null, 0),
+                    new Opt("menuBgc", "Cor do fundo do menu", new String[]{"Preto", "Azul escuro", "Vinho", "Verde escuro", "Roxo escuro", "Cinza"}, 0),
+                    new Opt("menuOp", "Opacidade do menu", new String[]{"60%", "75%", "90%", "100%"}, 2),
+                    new Opt("menuAnim", "Animações", new String[]{"Desligadas", "Normais", "Rápidas"}, 1)}
     };
     private static final int[] HORAS = {0, 6000, 12000, 18000, 22500};
 
@@ -323,6 +333,8 @@ public final class Util {
                         h.y = one.get("y").getAsFloat();
                         h.s = one.get("s").getAsFloat();
                         h.col = one.get("c").getAsInt();
+                        if (one.has("bc")) h.bgc = one.get("bc").getAsInt();
+                        if (one.has("ba")) h.bga = one.get("ba").getAsInt();
                         hel.put(e.getKey(), h);
                     } catch (Exception ignored) {
                     }
@@ -363,6 +375,8 @@ public final class Util {
                 one.addProperty("y", e.getValue().y);
                 one.addProperty("s", e.getValue().s);
                 one.addProperty("c", e.getValue().col);
+                one.addProperty("bc", e.getValue().bgc);
+                one.addProperty("ba", e.getValue().bga);
                 ho.add(e.getKey(), one);
             }
             o.add("hud", ho);
@@ -841,7 +855,13 @@ public final class Util {
 
     private void line(GuiGraphics g, Minecraft mc, String s, int x, int y, int color) {
         int w = mc.font.width(s);
-        g.fill(x - 2, y - 1, x + w + 2, y + 9, 0x70000000);
+        if ((bgNow >>> 24) != 0) g.fill(x - 2, y - 1, x + w + 2, y + 9, bgNow);
+        if (bdNow != 0) {
+            g.fill(x - 2, y - 1, x + w + 2, y, bdNow);
+            g.fill(x - 2, y + 8, x + w + 2, y + 9, bdNow);
+            g.fill(x - 2, y - 1, x - 1, y + 9, bdNow);
+            g.fill(x + w + 1, y - 1, x + w + 2, y + 9, bdNow);
+        }
         g.drawString(mc.font, s, x, y, color);
     }
 
@@ -1169,6 +1189,39 @@ public final class Util {
     public static final class Hel {
         public float x = -1f, y = -1f, s = 1f;
         public int col = 0;
+        public int bgc = 0, bga = 2;
+    }
+
+    public static final String[] HCOL_N = {"Automática", "Branco", "Vermelho", "Laranja", "Amarelo", "Verde", "Ciano", "Azul", "Roxo", "Rosa", "Arco-íris"};
+    public static final int[] HCOL_V = {0, 0xFFFFFFFF, 0xFFFF5555, 0xFFFFAA33, 0xFFFFE14D, 0xFF55FF55, 0xFF4DE0E0, 0xFF5588FF, 0xFFB06BFF, 0xFFFF7ACB, 1};
+    public static final String[] BG_N = {"Padrão", "Sem fundo", "Preto", "Azul", "Vermelho", "Verde", "Roxo", "Branco"};
+    public static final int[] BG_V = {0, 0, 0x000000, 0x1A3A8A, 0x8A1A1A, 0x1A6A2A, 0x5A1A8A, 0xFFFFFF};
+    public static final String[] BGA_N = {"20%", "40%", "60%", "80%", "100%"};
+    public static final String[] SZ_N = {"50%", "75%", "100%", "125%", "150%", "200%", "250%"};
+    public static final float[] SZ_V = {.5f, .75f, 1f, 1.25f, 1.5f, 2f, 2.5f};
+    private int bgNow = 0x70000000, bdNow = 0;
+
+    public static int rainbow() {
+        return 0xFF000000 | java.awt.Color.HSBtoRGB((System.currentTimeMillis() % 4000L) / 4000f, 0.65f, 1f);
+    }
+
+    private static int bgArgb(int idx, int a) {
+        int al = Math.min(255, 51 + a * 51);
+        return (al << 24) | BG_V[idx];
+    }
+
+    /** Fundo e borda do item do HUD: o do proprio item, senao o estilo global do HUD, senao o padrao. */
+    private void styleFor(Hel h) {
+        bgNow = 0x70000000;
+        bdNow = 0;
+        boolean gs = bo("hudSt");
+        if (gs) {
+            int gi = b("hudBg");
+            bgNow = gi == 0 ? 0x70000000 : gi == 1 ? 0 : bgArgb(gi, b("hudBga"));
+            int bd = b("hudBd");
+            bdNow = bd == 1 ? (0xFF000000 | (Variantes.ACCENTS[Math.max(0, Math.min(Variantes.I.accent, Variantes.ACCENTS.length - 1))] & 0xFFFFFF)) : bd == 2 ? 0xFFFFFFFF : 0;
+        }
+        if (h != null && h.bgc != 0) bgNow = h.bgc == 1 ? 0 : bgArgb(h.bgc, h.bga);
     }
 
     public final Map<String, Hel> hel = new LinkedHashMap<>();
@@ -1451,6 +1504,8 @@ public final class Util {
     public void drawEl(GuiGraphics g, Minecraft mc, LocalPlayer p, El e) {
         Hel hh = hel.get(e.id);
         int over = hh == null ? 0 : hh.col;
+        if (over == 1 || (over == 0 && bo("hudRb"))) over = rainbow();
+        styleFor(e.id.equals("alvo") || e.id.equals("inv") ? null : hh);
         Compat.pushScale(g, e.x, e.y, e.s);
         switch (e.id) {
             case "alvo" -> drawTarget(g, mc, e.tg, 0, 0);

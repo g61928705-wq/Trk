@@ -16,12 +16,13 @@ public class ModulosScreen extends Screen {
     private static final int WHITE = 0xFFFFFFFF, DIM = 0xFF9A9A9A, GRAY = 0xFFE2E2E2, YEL = 0xFFFFD34D;
     private static final int SIDE = 118, CARD_H = 44, GAP = 7;
     private static final String[] CATS = {"Todos os módulos", "HUD", "Visão", "Jogo", "Avisos", "Combate", "Cosméticos", "Extras"};
-    private static final int[] BOX_CAT = {5, 5, 1, 2, 5, 2, 6, 6, 6, 7, 7};
+    private static final int[] BOX_CAT = {5, 5, 1, 2, 5, 2, 6, 6, 6, 7, 7, 1, 7};
     private static final String[] BOX_DESC = {
             "Nome, vida e armadura de quem você mira.", "Anel de partículas em volta do alvo.",
             "Mostra seu inventário na tela.", "Clima e hora só no seu jogo.", "Animação quando você abate alguém.",
             "Filtro de cor, vinheta e ambiente.", "Aura, coroa, asas e rastro (2D).", "Cosméticos 3D no corpo.",
-            "Item 3D na sua mão.", "Grave a tela e salve o vídeo.", "Danças com música de fundo."};
+            "Item 3D na sua mão.", "Grave a tela e salve o vídeo.", "Danças com música de fundo.",
+            "Fundo, borda e cor de todos os itens do HUD de uma vez.", "Cor, fundo e animações deste menu."};
 
     private static final class Mod {
         String name, desc;
@@ -77,8 +78,20 @@ public class ModulosScreen extends Screen {
         return false;
     }
 
+    private static final int[] MENU_ACC = {0, 0xE0383E, 0x2CC8E6, 0x3DDC6B, 0x9B5CFF, 0xF2B632, 0xFF5FA8, 0x4A8CFF};
+    private static final int[] MENU_BG = {0x0E0E10, 0x0A1022, 0x1C0A10, 0x0A1A10, 0x150A22, 0x1A1A1C};
+    private static final int[] MENU_OP = {0x99, 0xBF, 0xE6, 0xFF};
+
     private int accent() {
+        if (U.bo("menuRb")) return Util.rainbow() & 0xFFFFFF | 0xFF000000;
+        int m = Math.min(U.b("menuAcc"), MENU_ACC.length - 1);
+        if (m > 0) return 0xFF000000 | MENU_ACC[m];
         return Variantes.ACCENTS[Math.max(0, Math.min(V.accent, Variantes.ACCENTS.length - 1))];
+    }
+
+    private float animSpeed() {
+        int a = U.b("menuAnim");
+        return a == 0 ? 0f : a == 2 ? 2.2f : 1f;
     }
 
     private static int wa(int rgb, int a) {
@@ -262,6 +275,48 @@ public class ModulosScreen extends Screen {
         });
     }
 
+    private static final java.util.Set<String> NO_STYLE = java.util.Set.of("hitmarker", "grafico", "ilha", "servOcultar", "hitbox");
+
+    private boolean styled(Mod m) {
+        return m.feat != null && m.feat.g == 0 && !NO_STYLE.contains(m.feat.id);
+    }
+
+    private static int idxOf(int[] a, int v) {
+        for (int i = 0; i < a.length; i++) if (a[i] == v) return i;
+        return 0;
+    }
+
+    private int sizeIdx(Util.Hel h) {
+        int bi = 0;
+        for (int i = 0; i < Util.SZ_V.length; i++) if (Math.abs(Util.SZ_V[i] - h.s) < Math.abs(Util.SZ_V[bi] - h.s)) bi = i;
+        return bi;
+    }
+
+    private String[] styleLabels() {
+        return new String[]{"Cor do texto", "Tamanho", "Cor do fundo", "Opacidade do fundo"};
+    }
+
+    private String styleVal(String id, int r) {
+        Util.Hel h = U.helOf(id);
+        return switch (r) {
+            case 0 -> Util.HCOL_N[idxOf(Util.HCOL_V, h.col)];
+            case 1 -> Util.SZ_N[sizeIdx(h)];
+            case 2 -> Util.BG_N[Math.min(h.bgc, Util.BG_N.length - 1)];
+            default -> Util.BGA_N[Math.min(h.bga, Util.BGA_N.length - 1)];
+        };
+    }
+
+    private void styleStep(String id, int r, int d) {
+        Util.Hel h = U.helOf(id);
+        switch (r) {
+            case 0 -> h.col = Util.HCOL_V[Math.floorMod(idxOf(Util.HCOL_V, h.col) + d, Util.HCOL_V.length)];
+            case 1 -> h.s = Util.SZ_V[Math.max(0, Math.min(Util.SZ_V.length - 1, sizeIdx(h) + d))];
+            case 2 -> h.bgc = Math.floorMod(h.bgc + d, Util.BG_N.length);
+            default -> h.bga = Math.max(0, Math.min(Util.BGA_N.length - 1, h.bga + d));
+        }
+        U.save();
+    }
+
     private int optY() {
         return y0 + 44;
     }
@@ -280,6 +335,14 @@ public class ModulosScreen extends Screen {
                 ghost(mainX + 10 + cw - 128, ry + 3, 14, 14, () -> U.step(id, -1));
                 ghost(mainX + 10 + cw - 18, ry + 3, 14, 14, () -> U.step(id, 1));
                 ry += 22;
+            }
+            if (styled(open)) {
+                for (int r = 0; r < 4; r++) {
+                    final int rr = r;
+                    ghost(mainX + 10 + cw - 128, ry + 3, 14, 14, () -> styleStep(id, rr, -1));
+                    ghost(mainX + 10 + cw - 18, ry + 3, 14, 14, () -> styleStep(id, rr, 1));
+                    ry += 22;
+                }
             }
             if (open.feat.g == 0) ghost(mainX + 10, ry, cw, 20, () -> Minecraft.getInstance().setScreen(new HudEditorScreen(this)));
             return;
@@ -326,11 +389,12 @@ public class ModulosScreen extends Screen {
         long now = System.currentTimeMillis();
         dt = Math.min(0.05f, (now - lastFrame) / 1000f);
         lastFrame = now;
-        float appear = Math.min(1f, (now - openAt) / 180f);
+        float sp = animSpeed();
+        float appear = sp == 0f ? 1f : Math.min(1f, (now - openAt) * sp / 180f);
         g.fill(0, 0, width, height, wa(0, (int) (0x90 * appear)));
         int ac = accent();
         // painel
-        rfill(g, x0, y0, x0 + pw, y0 + ph, 0xF00E0E10);
+        rfill(g, x0, y0, x0 + pw, y0 + ph, (MENU_OP[Math.min(U.b("menuOp"), 3)] << 24) | MENU_BG[Math.min(U.b("menuBgc"), MENU_BG.length - 1)]);
         ring(g, x0, y0, x0 + pw, y0 + ph, wa(ac, 0xB0));
         ring(g, x0 + 1, y0 + 1, x0 + pw - 1, y0 + ph - 1, wa(ac, 0x30));
         g.fill(x0 + SIDE, y0 + 6, x0 + SIDE + 1, y0 + ph - 6, 0x22FFFFFF);
@@ -382,7 +446,8 @@ public class ModulosScreen extends Screen {
             if (idx >= list.size()) break;
             Mod m = list.get(idx);
             int cx = mainX + 10 + (i % cols) * (cw + GAP), cy = y0 + 36 + (i / cols) * (CARD_H + GAP);
-            float prog = Math.max(0f, Math.min(1f, (System.currentTimeMillis() - openAt - i * 22L) / 200f));
+            float sp = animSpeed();
+            float prog = sp == 0f ? 1f : Math.max(0f, Math.min(1f, (System.currentTimeMillis() - openAt - i * 22L) * sp / 200f));
             float ease = prog * (2 - prog);
             cy += (int) ((1 - ease) * 10);
             boolean h = inside(mx, my, cx, cy, cw, CARD_H);
@@ -445,6 +510,19 @@ public class ModulosScreen extends Screen {
             int ry = optY() + 22;
             if (U.value(id) != null) {
                 optRow(g, mx, my, cx, ry, cw, "Valor", false, false, U.value(id), 41, false);
+                ry += 22;
+            }
+            if (styled(open)) {
+                String[] lb = styleLabels();
+                for (int r = 0; r < 4; r++) {
+                    optRow(g, mx, my, cx, ry, cw, lb[r], false, false, styleVal(id, r), 42 + r, false);
+                    ry += 22;
+                }
+                int pv = U.helOf(id).col;
+                g.drawString(font, "Prévia:", cx, ry + 6, DIM);
+                int tc = pv == 1 || (pv == 0 && U.bo("hudRb")) ? Util.rainbow() : pv != 0 ? pv : 0xFFFFFFFF;
+                g.fill(cx + 44, ry + 2, cx + 44 + font.width(open.name) + 8, ry + 16, 0x90000000);
+                g.drawString(font, open.name, cx + 48, ry + 5, tc);
                 ry += 22;
             }
             if (open.feat.g == 0) {
