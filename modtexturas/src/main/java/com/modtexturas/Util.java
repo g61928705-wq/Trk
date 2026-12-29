@@ -147,7 +147,7 @@ public final class Util {
         }
     }
 
-    public static final String[] BOX_TABS = {"Alvo", "Anel", "Inventário", "Clima e hora", "Abates", "Paisagem", "Cosméticos", "3D Real", "Mão 3D", "Gravar tela", "Danças", "Estilo do HUD", "Estilo do menu"};
+    public static final String[] BOX_TABS = {"Alvo", "Anel", "Inventário", "Clima e hora", "Abates", "Paisagem", "Cosméticos", "3D Real", "Mão 3D", "Gravar tela", "Danças", "Estilo do HUD", "Estilo do menu", "Mira", "Avisos de combate"};
     public static final Opt[][] BOX = {
             {new Opt("alvo", "HUD do alvo", null, 0),
                     new Opt("alvoPos", "Posição", new String[]{"Acima da mira", "Abaixo da mira", "Topo da tela"}, 0),
@@ -207,7 +207,31 @@ public final class Util {
                     new Opt("menuRb", "Destaque arco-íris", null, 0),
                     new Opt("menuBgc", "Cor do fundo do menu", new String[]{"Preto", "Azul escuro", "Vinho", "Verde escuro", "Roxo escuro", "Cinza"}, 0),
                     new Opt("menuOp", "Opacidade do menu", new String[]{"60%", "75%", "90%", "100%"}, 2),
-                    new Opt("menuAnim", "Animações", new String[]{"Desligadas", "Normais", "Rápidas"}, 1)}
+                    new Opt("menuAnim", "Animações", new String[]{"Desligadas", "Normais", "Rápidas"}, 1)},
+            {new Opt("crossOn", "Mira personalizada", null, 0),
+                    new Opt("crossType", "Formato", new String[]{"Cruz", "Ponto", "Círculo", "Quadrado", "Cruz com ponto", "X"}, 0),
+                    new Opt("crossSize", "Tamanho", new String[]{"2", "4", "6", "8", "10", "12", "14", "16"}, 2),
+                    new Opt("crossGap", "Abertura", new String[]{"0", "1", "2", "3", "4", "5", "6"}, 2),
+                    new Opt("crossTh", "Espessura", new String[]{"1", "2", "3", "4"}, 0),
+                    new Opt("crossCol", "Cor", Extras.COL_N, 0),
+                    new Opt("crossOut", "Contorno preto", null, 1),
+                    new Opt("crossDyn", "Abre ao correr", null, 0),
+                    new Opt("crossTgt", "Fica vermelha no alvo", new String[]{"Não", "Sim"}, 1),
+                    new Opt("crossHide", "Esconder a mira do jogo", new String[]{"Não", "Sim"}, 1)},
+            {new Opt("dmgOn", "Números de dano", null, 0),
+                    new Opt("dmgCol", "Cor", Extras.COL_N, 1),
+                    new Opt("dmgSz", "Tamanho", new String[]{"75%", "100%", "150%", "200%"}, 1),
+                    new Opt("dmgHeal", "Mostrar cura", new String[]{"Não", "Sim"}, 0),
+                    new Opt("armWarn", "Aviso de armadura quebrando", null, 0),
+                    new Opt("armLim", "Avisar abaixo de", new String[]{"10%", "20%", "30%"}, 1),
+                    new Opt("hpLow", "Tela de vida baixa", null, 0),
+                    new Opt("hpLim", "Vida baixa até", new String[]{"2 corações", "3 corações", "4 corações"}, 1),
+                    new Opt("hpCol", "Cor da tela", Extras.COL_N, 1),
+                    new Opt("hpPulse", "Pulsar", new String[]{"Não", "Sim"}, 1),
+                    new Opt("hbGlow", "Brilho da hotbar", null, 0),
+                    new Opt("hbCol", "Cor do brilho", Extras.COL_N, 3),
+                    new Opt("hbOp", "Força do brilho", new String[]{"Suave", "Média", "Forte"}, 1),
+                    new Opt("hbMode", "Modo", new String[]{"Fixo", "Pulsando"}, 0)}
     };
     private static final int[] HORAS = {0, 6000, 12000, 18000, 22500};
 
@@ -925,6 +949,7 @@ public final class Util {
         LocalPlayer p = mc.player;
         Scene.I.draw(g, mc);
         if (p == null || mc.level == null || mc.options.hideGui) return;
+        Extras.hud(g, mc, p);
 
         // CPS
         if (is("cps")) {

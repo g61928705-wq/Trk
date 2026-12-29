@@ -16,13 +16,14 @@ public class ModulosScreen extends Screen {
     private static final int WHITE = 0xFFFFFFFF, DIM = 0xFF9A9A9A, GRAY = 0xFFE2E2E2, YEL = 0xFFFFD34D;
     private static final int SIDE = 118, CARD_H = 44, GAP = 7;
     private static final String[] CATS = {"Todos os módulos", "HUD", "Visão", "Jogo", "Avisos", "Combate", "Cosméticos", "Extras"};
-    private static final int[] BOX_CAT = {5, 5, 1, 2, 5, 2, 6, 6, 6, 7, 7, 1, 7};
+    private static final int[] BOX_CAT = {5, 5, 1, 2, 5, 2, 6, 6, 6, 7, 7, 1, 7, 5, 5};
     private static final String[] BOX_DESC = {
             "Nome, vida e armadura de quem você mira.", "Anel de partículas em volta do alvo.",
             "Mostra seu inventário na tela.", "Clima e hora só no seu jogo.", "Animação quando você abate alguém.",
             "Filtro de cor, vinheta e ambiente.", "Aura, coroa, asas e rastro (2D).", "Cosméticos 3D no corpo.",
             "Item 3D na sua mão.", "Grave a tela e salve o vídeo.", "Danças com música de fundo.",
-            "Fundo, borda e cor de todos os itens do HUD de uma vez.", "Cor, fundo e animações deste menu."};
+            "Fundo, borda e cor de todos os itens do HUD de uma vez.", "Cor, fundo e animações deste menu.",
+            "Mira nova: formato, tamanho, cor e contorno.", "Números de dano, armadura quebrando, vida baixa e brilho da hotbar."};
 
     private static final class Mod {
         String name, desc;
