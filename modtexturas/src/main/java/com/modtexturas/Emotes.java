@@ -28,7 +28,7 @@ public final class Emotes {
     /** Todas as emotes: as 50 primeiras + as 50 dancas com musica. */
     public static final String[] ALL = new String[NAMES.length + Dances.COUNT];
     /** So o Passinho do Jamal aparece no menu (os outros ficam guardados, mas escondidos). */
-    public static final int[] SHOWN = {NAMES.length + Dances.indexOf("Passinho do Jamal")};
+    public static final int[] SHOWN = {NAMES.length + Dances.indexOf("Passinho do Jamal"), NAMES.length + Dances.indexOf(Dances.DEVIL)};
 
     static {
         System.arraycopy(NAMES, 0, ALL, 0, NAMES.length);
@@ -77,6 +77,7 @@ public final class Emotes {
             }
             if (mc.player != null) mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal("Mod Música não encontrado: usando a música do mod.").withStyle(net.minecraft.ChatFormatting.YELLOW), true);
         }
+        if (d >= 0 && Dances.silent(d)) return;
         if (d < 0 || Util.I.b("danMusic") != 1) return;
         float vol = new float[]{.25f, .5f, .75f, 1f}[Math.min(3, Util.I.b("danVol"))];
         music = net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(Compat.danceSound(Dances.STYLE[Dances.style(d)]), 1f, vol);
@@ -101,6 +102,13 @@ public final class Emotes {
 
     public int current() {
         return cur;
+    }
+
+    /** true quando o rostinho de diabo deve aparecer na cabeca do jogador local. */
+    public boolean devilFace() {
+        if (cur < NAMES.length || cur < 0) return false;
+        if (!Dances.DEVIL.equals(Dances.name(cur - NAMES.length))) return false;
+        return Dances.devilFace((System.nanoTime() - start) / 1e9f);
     }
 
     public boolean active() {

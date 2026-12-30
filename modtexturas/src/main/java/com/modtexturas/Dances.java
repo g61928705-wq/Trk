@@ -62,7 +62,8 @@ public final class Dances {
             {"Cupid Shuffle", 22, 5, 9, 1, 0},
             {"Passinho do Jamal", 0, 18, 2, 1, 0},
             {"Dab Alternado (do vídeo)", 22, 17, 3, 6, 0},
-            {"Dab Rápido (do vídeo)", 22, 17, 1, 5, 1}
+            {"Dab Rápido (do vídeo)", 22, 17, 1, 5, 1},
+            {"Diabinho (mão no rosto)", 22, 0, 0, 0, 0}
     };
 
     public static final int COUNT = D.length;
@@ -76,6 +77,43 @@ public final class Dances {
     public static float[] special(int i) {
         if ("Passinho do Jamal".equals(D[i][0])) return new float[]{80f, 0.27f};
         return null;
+    }
+
+    public static final String DEVIL = "Diabinho (mão no rosto)";
+    /** Dura\u00e7\u00e3o do ciclo da dan\u00e7a do diabinho (s). */
+    private static final float DT = 5.2f;
+
+    public static boolean silent(int i) {
+        return DEVIL.equals(D[i][0]);
+    }
+
+    private static float sm(float a, float b, float x) {
+        float t = Math.max(0f, Math.min(1f, (x - a) / (b - a)));
+        return t * t * (3f - 2f * t);
+    }
+
+    /** true enquanto o rostinho de diabo aparece (depois de levar a mao ao rosto e virar). */
+    public static boolean devilFace(float s) {
+        float c = s % DT;
+        return c >= 1.35f && c < 3.9f;
+    }
+
+    /** Mao vai ao rosto, vira a cabeca, o diabinho aparece, depois volta. */
+    private static void devil(float s, float[] p) {
+        float c = s % DT;
+        float up = sm(0f, .55f, c) - sm(4.0f, 4.7f, c);
+        float turn = sm(.6f, 1.3f, c) - sm(3.9f, 4.6f, c);
+        float laugh = devilFace(s) ? (float) Math.sin((c - 1.35f) * 22.0) : 0f;
+        p[5] = -1.95f * up;
+        p[6] = -.45f * up;
+        p[7] = .1f * up;
+        p[1] = .55f * turn;
+        p[3] = .3f * turn;
+        p[0] = -.12f * turn + .05f * laugh;
+        p[8] = .05f * (float) Math.sin(s * 2.0);
+        p[10] = -.12f;
+        p[4] = .05f * turn;
+        p[15] = Math.max(0f, laugh) * .006f;
     }
 
     public static int indexOf(String n) {
@@ -106,6 +144,10 @@ public final class Dances {
 
     /** bpm > 0: segue a batida de uma musica (s = posicao da musica, off = segundo da 1a batida). */
     public static void pose(int i, float s, float[] p, float bpm, float off) {
+        if (DEVIL.equals(D[i][0])) {
+            devil(s, p);
+            return;
+        }
         Object[] d = D[i];
         int st = (Integer) d[1], arm = (Integer) d[2], leg = (Integer) d[3], body = (Integer) d[4];
         double rate = bpm > 0 ? bpm : BPM[st];

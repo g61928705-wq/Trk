@@ -68,6 +68,8 @@ public final class Cosmetics3D {
     public void render(HumanoidModel hm, PoseStack ps, Drawer d) {
         Util U = Util.I;
         String head = pick(HEAD_K, "c3Head"), back = pick(BACK_K, "c3Back"), aura = pick(AURA_K, "c3Aura"), hand = pick(HAND_K, "c3Hand");
+        boolean devil = Emotes.I.devilFace();
+        if (devil) head = "head_devil";
         if (head == null && back == null && aura == null && hand == null) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.player.isInvisible() || mc.player.isSpectator()) return;

@@ -1,0 +1,1 @@
+{"textures": {"0": "modtexturas:item/head_devil", "particle": "modtexturas:item/head_devil"}, "elements": [{"from": [0, 0, -2.0], "to": [16, 16, -1.8], "faces": {"north": {"uv": [0, 0, 16, 16], "texture": "#0"}, "south": {"uv": [0, 0, 16, 16], "texture": "#0"}}}], "display": {}}
