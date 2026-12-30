@@ -60,7 +60,7 @@ public final class Dances {
             {"Sprinkler", 22, 12, 2, 1, 0},
             {"Cabbage Patch", 18, 9, 0, 1, 0},
             {"Cupid Shuffle", 22, 5, 9, 1, 0},
-            {"Passinho do Jamal", 0, 3, 2, 1, 0},
+            {"Passinho do Jamal", 0, 18, 2, 1, 0},
             {"Dab Alternado (do vídeo)", 22, 17, 3, 6, 0},
             {"Dab Rápido (do vídeo)", 22, 17, 1, 5, 1}
     };
@@ -69,7 +69,12 @@ public final class Dances {
 
     /** Trecho da musica (segundos) que toca nessa danca com o Mod Musica; null = a musica toda. */
     public static float[] segment(int i) {
-        if ("Passinho do Jamal".equals(D[i][0])) return new float[]{110f, 142f}; // 1:50 ate 2:22
+        return null;
+    }
+
+    /** Danca com som proprio do usuario: {bpm, segundo da 1a batida}; o arquivo .ogg tem "jamal" no nome. */
+    public static float[] special(int i) {
+        if ("Passinho do Jamal".equals(D[i][0])) return new float[]{80f, 0.27f};
         return null;
     }
 
@@ -220,6 +225,25 @@ public final class Dances {
                 p[0] = .35f;
                 p[2] = .3f * u;
                 p[1] = -.25f * u;
+            }
+            case 18 -> {
+                // passinho do video: bracos cruzados no peito, depois um braco sobe na diagonal
+                double c = (ph / (Math.PI * 2)) % 8.0;
+                if (c < 0) c += 8.0;
+                float r = pos(h), l = pos(-h);
+                p[5] = -1.2f - .3f * r;
+                p[6] = .9f;
+                p[8] = -1.2f - .3f * l;
+                p[9] = -.9f;
+                if (c >= 4 && c < 6) {
+                    p[5] = -2.9f;
+                    p[6] = -.4f;
+                } else if (c >= 6) {
+                    p[8] = -2.9f;
+                    p[9] = .4f;
+                }
+                p[0] = .1f;
+                p[2] = .15f * h;
             }
             case 16 -> {
                 p[5] = -2.0f + .9f * q;

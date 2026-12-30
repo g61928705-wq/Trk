@@ -88,4 +88,74 @@ final class ExtMusic {
         } catch (Throwable ignored) {
         }
     }
+
+    private static boolean prevRepeat, repeatSaved, special;
+
+    /** Procura um .ogg com esse trecho no nome nas pastas de musica do usuario. */
+    static Path findFile(String part) {
+        java.util.List<Path> dirs = new java.util.ArrayList<>();
+        try {
+            if (init()) {
+                Object f = inst.getClass().getMethod("getFolder").invoke(inst);
+                if (f instanceof Path pp) dirs.add(pp);
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            Path gd = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir();
+            dirs.add(gd.resolve("musicas"));
+            dirs.add(gd.resolve("trkmods").resolve("musicas"));
+            dirs.add(gd);
+        } catch (Throwable ignored) {
+        }
+        String home = System.getProperty("user.home");
+        if (home != null) {
+            dirs.add(java.nio.file.Paths.get(home, ".trkmods"));
+            dirs.add(java.nio.file.Paths.get(home, "Music"));
+        }
+        for (String a : new String[]{"/storage/emulated/0/games/TrkMods", "/storage/emulated/0/Music", "/storage/emulated/0/Download"}) {
+            Path pa = java.nio.file.Paths.get(a);
+            if (java.nio.file.Files.isDirectory(pa)) dirs.add(pa);
+        }
+        for (Path dir : dirs) {
+            try (java.util.stream.Stream<Path> st = java.nio.file.Files.walk(dir, 2)) {
+                java.util.Optional<Path> hit = st.filter(x -> {
+                    String n = String.valueOf(x.getFileName()).toLowerCase();
+                    return n.endsWith(".ogg") && n.contains(part);
+                }).findFirst();
+                if (hit.isPresent()) return hit.get();
+            } catch (Throwable ignored) {
+            }
+        }
+        return null;
+    }
+
+    static boolean playFile(Path p) {
+        try {
+            if (!init()) return false;
+            Class<?> c = inst.getClass();
+            if (!repeatSaved) {
+                prevRepeat = (Boolean) c.getMethod("isRepeat").invoke(inst);
+                repeatSaved = true;
+            }
+            c.getMethod("setRepeat", boolean.class).invoke(inst, true);
+            c.getMethod("playQueue", java.util.List.class, int.class).invoke(inst, java.util.List.of(p), 0);
+            special = true;
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    static void stopSpecial() {
+        if (!special) return;
+        special = false;
+        try {
+            if (!init()) return;
+            if (repeatSaved) inst.getClass().getMethod("setRepeat", boolean.class).invoke(inst, prevRepeat);
+            repeatSaved = false;
+            if ((Boolean) mActive.invoke(inst) && !(Boolean) mPaused.invoke(inst)) mToggle.invoke(inst);
+        } catch (Throwable ignored) {
+        }
+    }
 }

@@ -53,6 +53,17 @@ public final class Emotes {
         stopMusic(mc);
         int d = cur - NAMES.length;
         ext = false;
+        spec = null;
+        if (d >= 0 && Dances.special(d) != null) {
+            java.nio.file.Path f = ExtMusic.available() ? ExtMusic.findFile("jamal") : null;
+            if (f != null && ExtMusic.playFile(f)) {
+                ext = true;
+                spec = Dances.special(d);
+                extPos = -1;
+                return;
+            }
+            if (mc.player != null) mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal("Coloque o arquivo passinho-do-jamal.ogg na pasta de músicas do Mod Música (precisa do Mod Música).").withStyle(net.minecraft.ChatFormatting.YELLOW), true);
+        }
         if (d >= 0 && Util.I.b("danSrc") == 1) {
             if (ExtMusic.available()) {
                 ext = true;
@@ -70,7 +81,13 @@ public final class Emotes {
         mc.getSoundManager().play(music);
     }
 
+    private float[] spec;
+
     private void stopMusic(Minecraft mc) {
+        if (spec != null) {
+            ExtMusic.stopSpecial();
+            spec = null;
+        }
         if (music != null) mc.getSoundManager().stop(music);
         music = null;
     }
@@ -190,6 +207,14 @@ public final class Emotes {
         float t = extPos + (System.nanoTime() - extBase) / 1e9f;
         int mb = Math.min(Util.I.b("danBpm"), manualBpm.length - 1);
         float bpm = 0f, off = 0f;
+        if (spec != null) {
+            if (extPos < 0) {
+                Dances.pose(d, s, p);
+                return;
+            }
+            Dances.pose(d, t, p, spec[0], spec[1]);
+            return;
+        }
         if (mb > 0) bpm = manualBpm[mb];
         float[] r = BeatAnalyzer.get(ExtMusic.path());
         if (r != null && !Float.isNaN(r[0])) {
