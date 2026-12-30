@@ -131,6 +131,8 @@ public final class Recorder {
             if (Util.I.b("recDl") == 1) {
                 Path dl = copyOut(f);
                 if (dl != null) msg += "  (cópia: " + dl + ")";
+                Path gl = copyToGallery(f);
+                if (gl != null) msg += "  | Galeria: " + gl;
             }
             lastInfo = msg;
             final String m = msg;
@@ -154,6 +156,35 @@ public final class Recorder {
             }
         }
         return null;
+    }
+
+    /** No celular: copia pra Movies (galeria) e pede pro Android escanear, melhor esforco. */
+    private static Path copyToGallery(Path f) {
+        try {
+            if (!Files.isDirectory(Paths.get("/storage/emulated/0")) && !Files.isDirectory(Paths.get("/sdcard"))) return null;
+            String root = Files.isDirectory(Paths.get("/storage/emulated/0")) ? "/storage/emulated/0" : "/sdcard";
+            Path d = Paths.get(root, "Movies", "TrkGravacoes");
+            Files.createDirectories(d);
+            Path t = d.resolve(f.getFileName().toString());
+            Files.copy(f, t, StandardCopyOption.REPLACE_EXISTING);
+            final String ts = t.toString();
+            new Thread(() -> {
+                String[][] cmds = {
+                        {"am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", "file://" + ts},
+                        {"/system/bin/am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", "file://" + ts}};
+                for (String[] c : cmds) {
+                    try {
+                        Process p = new ProcessBuilder(c).redirectErrorStream(true).start();
+                        if (!p.waitFor(6, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly();
+                        else if (p.exitValue() == 0) return;
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }, "trk-scan").start();
+            return t;
+        } catch (Throwable e) {
+            return null;
+        }
     }
 
     private static void say(Minecraft mc, String s, ChatFormatting c) {
