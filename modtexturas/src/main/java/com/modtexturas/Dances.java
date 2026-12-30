@@ -78,6 +78,11 @@ public final class Dances {
         return null;
     }
 
+    public static int indexOf(String n) {
+        for (int i = 0; i < D.length; i++) if (n.equals(D[i][0])) return i;
+        return 0;
+    }
+
     public static String name(int i) {
         return (String) D[i][0];
     }

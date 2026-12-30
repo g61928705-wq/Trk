@@ -27,6 +27,8 @@ public final class Emotes {
 
     /** Todas as emotes: as 50 primeiras + as 50 dancas com musica. */
     public static final String[] ALL = new String[NAMES.length + Dances.COUNT];
+    /** So o Passinho do Jamal aparece no menu (os outros ficam guardados, mas escondidos). */
+    public static final int[] SHOWN = {NAMES.length + Dances.indexOf("Passinho do Jamal")};
 
     static {
         System.arraycopy(NAMES, 0, ALL, 0, NAMES.length);
