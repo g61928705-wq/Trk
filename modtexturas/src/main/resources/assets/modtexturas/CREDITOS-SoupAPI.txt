@@ -1,3 +1,6 @@
 O "view model" (mao em primeira pessoa) deste mod e baseado no recurso "Swing Hand" do SoupAPI,
 de Padej_ (licenca MIT): https://modrinth.com/mod/soupapi
 Os estilos de balanco e os valores padrao vem de la; o codigo foi reescrito para o Mod Texturas.
+
+---
+Emoji (rostinho de diabo): Noto Color Emoji, Google. Licenca SIL Open Font License 1.1 (fonte) / Apache 2.0 (imagens). https://github.com/googlefonts/noto-emoji
