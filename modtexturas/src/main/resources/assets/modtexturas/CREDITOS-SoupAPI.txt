@@ -4,3 +4,4 @@ Os estilos de balanco e os valores padrao vem de la; o codigo foi reescrito para
 
 ---
 Emoji (rostinho de diabo): Noto Color Emoji, Google. Licenca SIL Open Font License 1.1 (fonte) / Apache 2.0 (imagens). https://github.com/googlefonts/noto-emoji
+Gravacao MP4: usa o jcodec (BSD 2-Clause), copyright 2008-2019 JCodecProject, https://github.com/jcodec/jcodec - licenca em LICENSE-jcodec.txt

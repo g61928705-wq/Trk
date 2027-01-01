@@ -87,8 +87,8 @@ public final class Recorder {
         fps = FPS_V[Math.min(U.b("recFps"), FPS_V.length - 1)];
         scale = SCALE_V[Math.min(U.b("recScale"), SCALE_V.length - 1)];
         quality = Q_V[Math.min(U.b("recQ"), Q_V.length - 1)];
-        int w = Math.max(16, (int) (mc.getWindow().getWidth() * scale)) & ~1;
-        int h = Math.max(16, (int) (mc.getWindow().getHeight() * scale)) & ~1;
+        int w = Math.max(16, (int) (mc.getWindow().getWidth() * scale)) & ~15;
+        int h = Math.max(16, (int) (mc.getWindow().getHeight() * scale)) & ~15;
         outW = w;
         outH = h;
         try {
@@ -122,16 +122,27 @@ public final class Recorder {
         stopFlag = true;
         final Thread w = worker;
         final Path f = outFile;
+        final int fw = outW, fh = outH, ffps = fps;
         new Thread(() -> {
             try {
                 if (w != null) w.join(20000);
             } catch (InterruptedException ignored) {
             }
-            String msg = "Gravação salva: " + f;
+            Path fin = f;
+            Minecraft.getInstance().execute(() -> say(Minecraft.getInstance(), "Gravação parada. Convertendo pra MP4, aguarde...", ChatFormatting.YELLOW));
+            Path mp4 = Mp4Conv.convert(f, fw, fh, ffps);
+            if (mp4 != null) {
+                fin = mp4;
+                try {
+                    Files.deleteIfExists(f);
+                } catch (Throwable ignored) {
+                }
+            }
+            String msg = "Gravação salva: " + fin + (mp4 == null ? " (não deu pra converter pra MP4, ficou em AVI)" : "");
             if (Util.I.b("recDl") == 1) {
-                Path dl = copyOut(f);
+                Path dl = copyOut(fin);
                 if (dl != null) msg += "  (cópia: " + dl + ")";
-                Path gl = copyToGallery(f);
+                Path gl = copyToGallery(fin);
                 if (gl != null) msg += "  | Galeria: " + gl;
             }
             lastInfo = msg;
@@ -384,7 +395,7 @@ public final class Recorder {
 
     /** Lista as gravacoes salvas (mais novas primeiro). */
     public List<File> list() {
-        File[] fs = baseDir().toFile().listFiles((d, n) -> n.endsWith(".avi"));
+        File[] fs = baseDir().toFile().listFiles((d, n) -> n.endsWith(".avi") || n.endsWith(".mp4"));
         List<File> l = new ArrayList<>();
         if (fs != null) {
             java.util.Arrays.sort(fs, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
